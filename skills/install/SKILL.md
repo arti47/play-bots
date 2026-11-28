@@ -14,6 +14,8 @@ description: Install play-bots (bots that play a tabletop-RPG web app through it
    It pins `play-bots` to a release tag in `devDependencies`, adds `playwright-core`, the scripts
    `bots` and `bots:quick`, a starter adapter in `bots/adapters/<game>/`, `.gitignore` lines, the
    `solo-rpg-playtester` agent and a project skill in `.claude/skills/play-bots/`.
+   If the user wants every change to play-bots to reach the project at once, add `--main`: the
+   project follows play-bots' `main` and runs `play-bots latest` before every test and bot run.
 3. Run `npx play-bots doctor`, then `npm run bots:quick`. The starter adapter "wanders" through the
    app, so this already reports JS errors, dead ends and sideways scrolling. Open
    `bots/reports/latest/index.html` and summarise the findings for the user.
