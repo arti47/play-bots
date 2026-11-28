@@ -1,0 +1,22 @@
+---
+name: play-bots
+description: How this project's play bots work (play-bots {{VERSION}}, adapter bots/adapters/{{GAME}}) — running them, reading the report, porting or extending the adapter, the AI playtester, and updating play-bots. Use when the user asks about the bots, bot tests, play testing, a bot report, or a change that touches controls the bots use.
+---
+
+# Play bots in this project
+
+- **Run:** `npm run bots:quick` (short, fixed seeds — good for every change) · `npm run bots`
+  (full campaigns, fresh seeds) · `npx play-bots run --modes <m> --seed <n>` replays a mode.
+  `npx play-bots run --help` lists every option. `npx play-bots doctor` checks the setup.
+- **Report:** `bots/reports/latest/index.html` (+ `results.json`). Finding types: `error`, `stall`,
+  `rules`, `invariant`, `consistency`, `sync` fail a run; `note` doesn't. For each finding say
+  whether it is an app bug or a bot mistake, and fix the right one.
+- **Adapter:** `bots/adapters/{{GAME}}/` — `index.js` (modes, seats, session script, invariants),
+  `flows.js` (how to do each thing), `referee.js` (rules from the rulebook, not the app's code).
+- **Tags:** the bots only tap and read `data-bot="…"` attributes. Keep them when redesigning; add
+  one when adding a control the bots need; extend `flows.js` when a new play path appears.
+- **Porting / extending:** follow `node_modules/play-bots/README.md` ("Porting to another game").
+- **AI playtester:** the `solo-rpg-playtester` agent plays a session through `npx play-bots drive`.
+- **Update play-bots:** `npx --yes github:arti47/play-bots init --update` (moves the version pin
+  to the latest release and refreshes the agent and this skill; your adapter is never touched),
+  then `npm install` and `npm run bots:quick`.

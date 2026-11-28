@@ -1,0 +1,15 @@
+{
+  "name": "play-bots",
+  "version": "1.0.0",
+  "description": "Install and port play-bots: bots that play your tabletop-RPG web app through its real screens and report stalls, rules mismatches and sync bugs.",
+  "repository": "https://github.com/arti47/play-bots",
+  "keywords": [
+    "testing",
+    "rpg",
+    "bots",
+    "playwright"
+  ],
+  "author": {
+    "name": "arti47"
+  }
+}

@@ -1,0 +1,1 @@
+{ "rules": { "log": { ".read": "auth !== null", "$id": { ".write": "auth !== null && !data.exists()" } }, "secret": { ".read": false, ".write": false } } }

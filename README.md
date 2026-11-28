@@ -1,1 +1,202 @@
 # play-bots
+
+Bots that play your tabletop-RPG web app through its real screens. They report where play
+breaks, where a rule was applied wrong, and where two views of the same thing disagree.
+
+- **Solo play, or a table of 2–4 players**, with a GM bot or without one.
+- The table can **share one device** (pass-and-play), or **each seat can have its own phone** (a
+  browser tab). In the phone-each modes the phones sync through a stand-in Firebase that enforces
+  your app's own security rules.
+- Seeded, replayable runs; four play styles (Fighter, Caster, Cautious, Chaos); an HTML report with
+  screenshots and the story the bots wrote.
+- An **AI player**: a Claude Code subagent that plays a session the way a person would and reports
+  what confuses.
+
+The engine is game-neutral. Each project adds a small **adapter** for its own game and screens. The
+first project to use it is a Dragonbane app; `examples/coin-quest` is the smallest complete example.
+
+## Install
+
+**In a terminal**, from your project's folder:
+
+```bash
+npx --yes github:arti47/play-bots init
+npm run bots:quick
+```
+
+`init` makes these changes:
+- pins `play-bots` to a release tag in `devDependencies` and adds `playwright-core`;
+- adds the scripts `bots` and `bots:quick`;
+- writes a starter adapter in `bots/adapters/<game>/`;
+- adds `bots/reports/` and `bots/.drive/` to `.gitignore`;
+- installs the AI playtester agent (`.claude/agents/`) and a project skill
+  (`.claude/skills/play-bots/`) that tells Claude how the bots work in that project;
+- runs `npm install`.
+
+The starter adapter already plays: a "wanderer" taps through the app, and the core reports JS
+errors, dead ends and sideways scrolling. Options: `--game <name>` names the adapter folder,
+`--no-install` skips `npm install`.
+
+**In Claude Code**, add the plugin once (it works in every project afterwards):
+
+```
+/plugin marketplace add arti47/play-bots
+/plugin install play-bots@play-bots
+```
+
+Then, in any project:
+- `/play-bots:install` (or just say "install the play bots") runs the steps above and reads you the first report.
+- `/play-bots:port` (or "port the play bots to this game") tags your app, writes the adapter's flows
+  and rules referee, and plays until the run is clean.
+
+**Update** a project to the latest release:
+
+```bash
+npx --yes github:arti47/play-bots init --update   # moves the pin, refreshes the agent and the skill; never touches your adapter
+npm install && npm run bots:quick
+```
+
+Needs Node 18+ and a Chromium the bots can find: Playwright's own browser, or set `CHROMIUM_BIN`.
+`npx play-bots doctor` checks the browser, the adapter and the app folder.
+
+## Run
+
+```
+npx play-bots run                         full campaigns, every mode, fresh seeds
+npx play-bots run --quick                 one short session per mode (the adapter's quickModes), fixed seeds
+npx play-bots run --modes solo,p3-gm      only these modes
+npx play-bots run --seed 1234             replay one mode exactly (the report prints each mode's seed)
+npx play-bots run --base 757277571        replay a whole run (the terminal prints the base)
+npx play-bots run --sessions 5            a longer campaign
+npx play-bots run --parallel 2            modes played at once
+npx play-bots run --tabs                  only the phone-each modes
+npx play-bots run --latency 200,600       slower network for the phone-each modes (ms, min,max)
+npx play-bots run --no-offline            don't drop a phone off the network mid-scene
+npx play-bots run --game <name>           pick an adapter when the project has several
+```
+
+The report is written to `bots/reports/latest/index.html`. For each mode it shows:
+- the seats and their play styles;
+- any findings, each with a screenshot;
+- the story the bots wrote;
+- every action they took.
+
+The same data is in `results.json`. The command exits with code 1 if any mode fails, so it can
+gate CI.
+
+**What fails a run:**
+
+| Type | Meaning |
+|---|---|
+| `error` | a JS error on the page |
+| `stall` | the game needed something and the screen didn't offer it (missing or greyed-out control, a fight or wizard that stopped moving) |
+| `rules` | the referee worked a result out from the rules and the app showed something else |
+| `invariant` | something that must always hold didn't (HP above max, a roll that never reached the story, the page scrolling sideways) |
+| `consistency` | two screens disagree about the same thing (on one phone, or between phones) |
+| `sync` | the shared database refused a read or write under the app's own security rules, a phone never got something sent to it, or one action set off a storm of writes |
+
+A `note` is worth a look but doesn't fail the run.
+
+## A phone each
+
+For apps on the Firebase Realtime Database (v8 / compat SDK), an adapter can give a mode a device
+per seat. Each seat gets its own browser tab with its own storage, like separate phones. The
+phones sync through **fakefire** (`core/fakefire/`), a stand-in for the Firebase Realtime Database
+that the bot runner serves in place of the Firebase SDK. Nothing goes to Google, and nothing needs
+setting up. It behaves like the real thing where apps trip up:
+
+- a local write shows on this phone at once, then goes out; every phone gets changes in server order, after a network delay;
+- your `database.rules.json` is enforced: a refused write rolls back and is reported;
+- empty objects and lists are not stored, and dense arrays come back as arrays;
+- bad values throw like the SDK (undefined, NaN, keys with `. # $ / [ ]`);
+- offline: writes queue and apply locally, and go out in order on reconnect.
+
+The session script waits for the network to go quiet (`ctx.settle()`), then compares the phones.
+It does not test Google's servers, the real network, or Google sign-in: play a session on real
+phones before relying on it at the table.
+
+Debugging a phone-each run:
+- `BOTS_DEBUG=1` lets your adapter add detail;
+- `FAKEFIRE_LOG=file` writes every database write as a JSON line;
+- `FAKEFIRE_TRACE=1` records what each phone received.
+
+## Porting to another game
+
+1. **Make the app playable on one device.** It needs several characters, a way to switch who is
+   playing, and no login wall. If it syncs online, keep a local mode.
+2. **Tag the app.** Put `data-bot` on every control a player uses and every number a referee
+   needs. Readings go on the same element as `data-bot-*` attributes, e.g.
+   `data-bot="hero-vitals" data-bot-hp="8" data-bot-hpmax="11"`. Name things by what they mean in
+   the game (`roll-go`, `hero-vitals`), not by how they look. Players never see the tags, and a
+   redesign doesn't break the bots as long as the tags stay.
+3. **Write `bots/adapters/<game>/index.js`.** `init` gives you a starter. It exports:
+   - `name`, `appRoot` (relative to the project root), `entry`, `viewport`, `blockRoutes`
+   - `modes`, `quickModes`, `modeLabel(mode)`, `seats(mode)` → `[{ role: "player" | "gm", seat, device? }]`
+   - `quick` / `full` → `{ sessions, scenes, beats, … }` (your session script reads these)
+   - `initScript(mode)` → a script string that sets device storage before the app boots (settings, no tutorial)
+   - `screenMap` → maps the core's names to your tags, e.g. `{ "dialog-close": "modal-close" }` or `{ css: "…" }`
+   - `styleHints` → per style, your game's leanings (preferred classes, stat order)
+   - `setup(ctx)`, `playSession(ctx, sessionIndex)`, `finish(ctx)`, `story(ctx)`
+   - `invariants(ctx)` → `[{ type?, message, detail? }]`, checked after every action
+   - `network(mode)` (optional) → `{ devices: ["GM's phone", …], rulesFile, sdk, latency }` for a phone each
+   - `drive` (optional): hooks for the AI player's driver (`route`, `goRoute`, `stateLines`, `verbs`)
+4. **Write the referee from the rulebook, not from the app's code.** Some patterns:
+   - **d20 roll-under (Dragonbane):** success = roll ≤ target.
+   - **Dice pools (Year Zero):** count the successes.
+   - **2d6 bands (PbtA):** check which band the total falls in.
+   - **D&D 5e:** compare d20 + modifier against AC or a DC.
+
+   Damage, resources and clocks follow the same pattern: work the expected value out from the
+   inputs shown on screen, then compare it with what the app shows afterwards.
+5. **Run `npx play-bots run --quick --modes solo`** until it's clean, then the group modes, then full runs.
+6. **A phone each (optional):** give each seat a `device` index and add `network(mode)`. In the
+   session script, act through `ctx.on(bot)` (that bot's phone) and call `ctx.settle()` before
+   comparing phones. A backend other than Firebase needs its own stand-in in the same shape: a hub
+   the static server routes to, and a client script served in place of the SDK.
+
+**What the core gives you:**
+- seats and turn order, the four play styles, seeded dice and replays;
+- stall detection for any control the game needs, page-error capture, and screenshots on failures;
+- the report, and running modes in parallel;
+- for Firebase apps: a phone per seat, rules enforcement, and refused-write and write-storm findings.
+
+**The context your adapter plays through:**
+- `ctx.act(bot, label, fn)` runs one action and checks it afterwards.
+- `ctx.need(bot, name, opts, why)` taps a control the game needs; if it's missing, that's a stall.
+- `ctx.find(type, message, detail, bot)` reports a finding.
+- `ctx.screen.tap / type / choose / check / read / all / has / waitFor / closeDialogs`
+- `ctx.rng` (the bots' own seeded randomness), `ctx.intent(bot, available)` (choice by play style)
+- `ctx.on(bot)`, `ctx.settle()`, `ctx.devices`, `ctx.networked`
+
+Phone-each runs replay each bot's choices from the seed, but timing between phones (and so the
+exact story) can differ from run to run.
+
+## The AI player
+
+The scripted bots catch breakage. Confusion needs a reader. That reader is the
+`solo-rpg-playtester` subagent, which `init` installs in `.claude/agents/`. Ask Claude Code to
+"playtest a 3-player GM game" and it plays through the driver:
+
+```
+npx play-bots drive new solo 7          seat a table (the adapter's setup makes the characters)
+npx play-bots drive state               what a player can see
+npx play-bots drive do "Roll"           press the visible control with this label (dialogs first)
+npx play-bots drive choose "Fox"        pick an option
+npx play-bots drive type "The Old Mill" fill a text field
+npx play-bots drive journal             an adapter's own step (drive.verbs)
+```
+
+It presses controls by their visible label, makes decisions from what the screen says, writes
+the story, and reports anything a person would trip over.
+
+## Use from code
+
+```js
+const { runAll, serve, Screen, fakefire, report } = require("play-bots");
+```
+
+## Develop
+
+```bash
+npm install && npm test     # the data model and rules, the demo game in both modes, planted bugs caught, init, the driver
+```

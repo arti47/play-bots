@@ -1,0 +1,85 @@
+#!/usr/bin/env node
+/* play-bots self-test (npm test): the stand-in Firebase's data model and rules, the demo game
+   played clean in both modes, planted bugs caught (a wrong referee → rules finding, a write the
+   rules refuse → sync finding), init on a fresh project, and the AI player's driver. */
+const fs = require("fs");
+const os = require("os");
+const path = require("path");
+const T = require("../core/fakefire/tree");
+const { makeRules } = require("../core/fakefire/rules");
+
+let pass = 0, fail = 0;
+const ok = (name, cond, extra) => { if (cond) pass++; else fail++; console.log(`${cond ? "✓" : "✗"} ${name}${!cond && extra ? " — " + extra : ""}`); };
+const eq = (name, got, want) => ok(name, JSON.stringify(got) === JSON.stringify(want), `got ${JSON.stringify(got)}, want ${JSON.stringify(want)}`);
+const DEMO = path.join(__dirname, "..", "examples", "coin-quest");
+const quietly = async (fn) => { const log = console.log; console.log = () => {}; try { return await fn(); } finally { console.log = log; } };
+
+(async () => {
+  // ---- data model ----
+  eq("empty object and list are not stored", T.toVal(T.store({ a: {}, b: [], c: 1 })), { c: 1 });
+  eq("dense integer keys come back as an array", T.toVal(T.store({ 0: "x", 1: "y" })), ["x", "y"]);
+  eq("sparse integer keys stay an object", T.toVal(T.store({ 0: "x", 5: "y" })), { 0: "x", 5: "y" });
+  let threw = ""; try { T.validate("Reference.set", { a: undefined }); } catch (e) { threw = e.message; }
+  ok("undefined throws like the SDK", /undefined in property 'a'/.test(threw));
+  threw = ""; try { T.validate("Reference.set", { "a.b": 1 }); } catch (e) { threw = e.message; }
+  ok("a key with a dot throws like the SDK", /invalid key/.test(threw));
+  eq("an update to null prunes empty parents", T.toVal(T.apply(T.store({ a: { b: { c: 1 } }, d: 2 }), { op: "update", path: "a", value: { "b/c": null } })), { d: 2 });
+
+  // ---- rules ----
+  const R = makeRules({ rules: { rooms: { $r: { ".read": "auth !== null", members: { $uid: { ".write": "auth !== null && auth.uid === $uid" } }, gm: { ".write": "root.child('rooms/' + $r + '/members/' + auth.uid + '/role').val() === 'gm'" } } } } });
+  const tree = T.store({ rooms: { x: { members: { g: { role: "gm" }, p: { role: "player" } } } } });
+  ok("rules: you may write your own member entry", R.canWrite(tree, tree, "rooms/x/members/p", { uid: "p" }));
+  ok("rules: not someone else's", !R.canWrite(tree, tree, "rooms/x/members/g", { uid: "p" }));
+  ok("rules: a GM-only node refuses a player", !R.canWrite(tree, tree, "rooms/x/gm/phase", { uid: "p" }));
+  ok("rules: and lets the GM in", R.canWrite(tree, tree, "rooms/x/gm/phase", { uid: "g" }));
+  ok("rules: no auth, no read", !R.canRead(tree, "rooms/x", null));
+
+  // ---- the demo game ----
+  const run = require("../lib/run");
+  const res = await quietly(() => run.main(["--quick", "--quiet", "--root", DEMO, "--out", path.join(os.tmpdir(), "pb-test-demo")]));
+  for (const r of res.results) ok(`demo ${r.mode} plays clean (${r.steps} actions)`, r.pass, r.findings.map((f) => f.message).join(" · "));
+
+  // ---- planted bugs are caught ----
+  const { runAll } = require("../core/runner");
+  const { serve } = require("../core/env");
+  const base = require(path.join(DEMO, "bots/adapters/coin"));
+  const { server, url } = await serve(DEMO);
+  const broke = await runAll({ adapter: { ...base, modes: ["solo"], quick: { sessions: 1, beats: 4 }, async playSession(ctx) { const p = ctx.bots[0]; for (let k = 0; k < 4; k++) await ctx.act(p, "rolls", async (c) => { await c.screen.tap("roll-go"); const r = await c.screen.read("roll-result"); await c.find("rules", `wrong referee says ${r.outcome === "success" ? "failure" : "success"}`); }); } }, modes: ["solo"], seedFor: () => 5, opts: { sessions: 1, beats: 4 }, baseUrl: url, outDir: path.join(os.tmpdir(), "pb-test-a"), root: DEMO });
+  ok("a rules finding fails the run", !broke[0].pass && broke[0].findings.some((f) => f.type === "rules"));
+  const rulesFile = path.join(os.tmpdir(), "pb-deny.rules.json");
+  fs.writeFileSync(rulesFile, JSON.stringify({ rules: { log: { ".read": "auth !== null", ".write": false } } }));
+  const denied = await runAll({ adapter: { ...base, network: (m) => ({ ...base.network(m), rulesFile }) }, modes: ["p2-tabs"], seedFor: () => 6, opts: { sessions: 1, beats: 2 }, baseUrl: url, outDir: path.join(os.tmpdir(), "pb-test-b"), root: DEMO });
+  ok("a write the rules refuse is reported as sync", !denied[0].pass && denied[0].findings.some((f) => f.type === "sync" && /refused/.test(f.message)), denied[0].findings.map((f) => f.type + ": " + f.message).join(" · "));
+  server.close();
+
+  // ---- init on a fresh project ----
+  const fresh = fs.mkdtempSync(path.join(os.tmpdir(), "pb-init-"));
+  fs.copyFileSync(path.join(DEMO, "index.html"), path.join(fresh, "index.html"));
+  fs.writeFileSync(path.join(fresh, "package.json"), JSON.stringify({ name: "my-game", private: true }));
+  await quietly(() => require("../lib/init").main(["--root", fresh, "--no-install"]));
+  const pkg = JSON.parse(fs.readFileSync(path.join(fresh, "package.json"), "utf8"));
+  ok("init pins play-bots to this release", /#v\d+\.\d+\.\d+$/.test(pkg.devDependencies["play-bots"] || ""), pkg.devDependencies["play-bots"]);
+  ok("init adds the bots scripts", pkg.scripts.bots === "play-bots run" && pkg.scripts["bots:quick"] === "play-bots run --quick");
+  ok("init writes a starter adapter, the agent, the skill and .gitignore lines", ["bots/adapters/my-game/index.js", "bots/adapters/my-game/flows.js", "bots/adapters/my-game/referee.js", ".claude/agents/solo-rpg-playtester.md", ".claude/skills/play-bots/SKILL.md"].every((f) => fs.existsSync(path.join(fresh, f))) && /bots\/reports\//.test(fs.readFileSync(path.join(fresh, ".gitignore"), "utf8")));
+  fs.writeFileSync(path.join(fresh, "bots/adapters/my-game/flows.js"), fs.readFileSync(path.join(fresh, "bots/adapters/my-game/flows.js"), "utf8") + "\n// mine\n");
+  await quietly(() => require("../lib/init").main(["--root", fresh, "--no-install", "--update"]));
+  ok("init --update never touches your adapter", /\/\/ mine/.test(fs.readFileSync(path.join(fresh, "bots/adapters/my-game/flows.js"), "utf8")));
+  const starter = await quietly(() => run.main(["--quick", "--quiet", "--root", fresh, "--out", path.join(os.tmpdir(), "pb-test-c")]));
+  ok("the starter adapter plays the app straight away", starter.results[0].pass && starter.results[0].steps > 5, starter.results[0].findings.map((f) => f.message).join(" · "));
+
+  // ---- the AI player's driver ----
+  const drive = require("../lib/drive");
+  let out = "";
+  const capture = async (fn) => { const log = console.log; out = ""; console.log = (s) => { out += s + "\n"; }; try { return await fn(); } finally { console.log = log; } };
+  fs.rmSync(path.join(DEMO, "bots/.drive"), { recursive: true, force: true });
+  await capture(() => drive.main(["new", "solo", "3"], { root: DEMO }));
+  ok("drive: new seats a table", /New Solo table/.test(out), out.slice(0, 200));
+  await capture(() => drive.main(["do", "Roll", "journal"], { root: DEMO }));
+  ok("drive: do + the adapter's own verb", /pressed: Roll/.test(out) && /A roll of \d+/.test(out), out.slice(0, 300));
+  await capture(() => drive.main(["journal"], { root: DEMO }));
+  ok("drive: state carries over between calls", /A roll of \d+/.test(out));
+  fs.rmSync(path.join(DEMO, "bots/.drive"), { recursive: true, force: true });
+
+  console.log(`\n${fail ? "FAILED" : "ALL PASSED"} — ${pass} passed, ${fail} failed`);
+  process.exit(fail ? 1 : 0);
+})().catch((e) => { console.error("FATAL", e.stack || e.message); process.exit(2); });

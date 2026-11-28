@@ -1,0 +1,14 @@
+{
+  "name": "play-bots",
+  "description": "play-bots: bots that play your tabletop-RPG web app and report stalls, rules mismatches and sync bugs.",
+  "owner": {
+    "name": "arti47"
+  },
+  "plugins": [
+    {
+      "name": "play-bots",
+      "source": "./",
+      "description": "Install and port play-bots in any project: /play-bots:install sets it up, /play-bots:port writes the game adapter."
+    }
+  ]
+}

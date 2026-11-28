@@ -1,0 +1,1 @@
+{ "name": "coin-quest", "private": true, "description": "A tiny demo game for play-bots: one roll, a shared log. The adapter in bots/adapters/coin is the smallest complete example." }
