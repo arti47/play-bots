@@ -200,3 +200,6 @@ const { runAll, serve, Screen, fakefire, report } = require("play-bots");
 ```bash
 npm install && npm test     # the data model and rules, the demo game in both modes, planted bugs caught, init, the driver
 ```
+
+Working on play-bots itself (any Claude account): read [`CLAUDE.md`](CLAUDE.md) first — the
+decisions, the adapter contract, the release checklist and the rules that keep projects in step.

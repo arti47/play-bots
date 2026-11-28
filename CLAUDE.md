@@ -1,0 +1,413 @@
+# play-bots — project memory for Claude
+
+Bots that play a tabletop-RPG **web app** through its real screens and report where play breaks,
+where a rule was applied wrong, and where two views of the same thing disagree. One game-neutral
+engine in this repository; each game project adds a small **adapter**.
+
+> **This file is the canonical memory of the project.** Claude sessions on any account start with
+> nothing but this repository, so everything a session needs to continue the work without drifting
+> is written here: decisions and why, the contracts other projects depend on, how to release, and
+> the rules that keep the projects in step.
+>
+> **Every change to code, templates, skills or the plugin MUST update this file in the same commit**
+> (the contracts in §5–§9, the file map in §4, the decisions in §3, known limits in §13) **and add a
+> `CHANGELOG.md` entry.** A change with a stale `CLAUDE.md` is incomplete.
+
+---
+
+## 1. Working with the owner
+
+These standing preferences come from the owner. Follow them unless the owner says otherwise in the
+conversation.
+
+- **Replies:** terse and technical.
+- **Progress:** report it as percentages only (5%, 10%, … 100%), not a narration of every step.
+- **Design decisions:** ask questions **one at a time** (AskUserQuestion), with a recommended
+  option first.
+- **Git:** always **merge to `main` and push** when a change is done. Then release (§10) if the
+  change should reach the game projects.
+- **Faithfulness:** a bot never decides a game rule. Referees are written from the rulebook, not
+  from the app's code. The engine never changes how the app under test behaves.
+- **Privacy:** no secrets or personal details in commits, the plugin or reports.
+
+---
+
+## 2. What it is (one paragraph each)
+
+**The bots.** Scripted bots sit at a table — solo, or 2–4 players with a GM bot or GM-less (an
+oracle takes the GM's place) — and play whole campaigns: sessions → scenes → beats → fights → end
+of session. They use only taps and reads through invisible `data-bot` tags in the app. After every
+action they check:
+- page errors and controls the game needed but the screen didn't offer;
+- the rules, re-worked by a referee from what the screen shows;
+- invariants and consistency between views.
+
+Runs are seeded and replayable. An HTML report holds every finding with a screenshot, the story
+the bots wrote, and the timeline.
+
+**A phone each.** For apps on the Firebase Realtime Database, an adapter can give each seat its
+own browser tab with its own storage, like separate phones. The tabs sync through **fakefire**, a
+stand-in Firebase served in place of the SDK. It enforces the app's own `database.rules.json`
+and reproduces Firebase's data quirks and network delay, and it can drop a phone offline.
+Phones are compared after the network goes quiet.
+
+**The AI player.** A Claude Code subagent (`solo-rpg-playtester`, installed into each project by
+`init`) plays a session through the driver (`play-bots drive …`), pressing controls by their visible
+label. It reports what a person would find confusing — what scripted bots can't judge.
+
+**Install / update.** `npx --yes github:arti47/play-bots init` sets up any project. A Claude Code
+plugin in this repo gives `/play-bots:install` and `/play-bots:port` in every project.
+
+---
+
+## 3. Decisions (and why) — do not re-litigate without the owner
+
+Agreed with the owner in Q&A on 2026-11-28 (in the Dragonbane Player project, where the bots
+were first built), then when the bots were lifted into this repo.
+
+| Topic | Decision |
+|---|---|
+| What the bots report | One report covering where play breaks (stalls, errors), rules mismatches, and consistency/sync. |
+| Bot brain | Hybrid: scripted bots on every push; an AI player (Claude subagent) on request. |
+| Modes | Solo, and each group size 2–4 both **with a GM bot** and **GM-less** (oracle). |
+| Devices | Pass-and-play on one device first; then **a phone each** (tab per seat). |
+| Sync backend for a phone each | A **local stand-in for Firebase** (fakefire) — not the Firebase emulator, not a test project. Reason: no Java/firebase-tools, nothing to set up, portable to other apps. |
+| Run length | Campaign-length runs (several sessions, characters carried over). |
+| Play styles | Four set styles: Fighter · Caster · Cautious · Chaos. |
+| Rules check | A referee (re-works results from the screen) + invariants. |
+| How bots touch the app | Taps and reads only, through a **screen map** of test tags (`data-bot`); never call app code. |
+| Report | HTML page + pass/fail exit code. |
+| Schedule | A quick set per push (fixed seeds); full runs on demand (fresh seeds, replay with `--seed` / `--base`). |
+| AI player | The Claude Code subagent, upgraded to seat a table. |
+| Port targets | Other Free League games, D&D 5e / d20 games, narrative games (PbtA, FitD) — all the owner's own web apps built like the first one. |
+| Characters | Mixed by seat (wizard-built / pre-made / quick). |
+| Where it lives | **One place:** this public repo, `arti47/play-bots`. Projects install it as a **GitHub dev dependency pinned to a release tag** — no npm publishing. |
+| Install command | **Both:** a terminal command (`npx --yes github:arti47/play-bots init`) and a **Claude Code plugin** (`/play-bots:install`, `/play-bots:port`). |
+| Visibility | Public repository. |
+| Licence | **Open question** — none yet (fine for the owner's own projects; nobody else may legally reuse it). Ask the owner before adding one. |
+
+---
+
+## 4. File map
+
+| Path | What it is |
+|---|---|
+| `package.json` | name `play-bots`, `version` (the release), `bin.play-bots`, `main: core/index.js`, dependency `playwright-core`, `files` list (what installs into projects). **No `exports` field** — projects deep-require `play-bots/core/...` and `play-bots/lib/...`. |
+| `bin/play-bots.js` | CLI dispatcher: `init`, `run`, `drive`, `doctor`, `version`, help. |
+| `lib/project.js` | Finds the project root (nearest `package.json`), lists/loads adapters (`bots/adapters/<game>/index.js`), resolves `appRoot`. |
+| `lib/run.js` | `play-bots run` — modes, seeds, options, serve the app, `runAll`, write the report. Exports `main(argv)`. |
+| `lib/drive.js` | `play-bots drive` — the AI player's one-beat-at-a-time driver, with adapter hooks. Exports `main(argv, {root})`. |
+| `lib/init.js` | `play-bots init` — set up / update a project (§9). |
+| `core/index.js` | Library exports (`runAll`, `Screen`, `fakefire`, `report`, `run/drive/init` …). |
+| `core/env.js` | Static server (routes `/__fakefire/*` to the hubs), Chromium resolution (`CHROMIUM_BIN` → Playwright's → any `chromium-*/chrome-linux{,64}/chrome` under `PLAYWRIGHT_BROWSERS_PATH` or `/opt/pw-browsers`), seeded `Math.random` for pages. |
+| `core/runner.js` | Devices, seats, styles, `makeContext` (the ctx API, §6), `runMode`, `runAll`, finding types. |
+| `core/screen.js` | `Screen`: tap / type / check / choose / read / all / has / count / waitFor / closeDialogs / toasts / shot through the screen map. |
+| `core/styles.js` | The four play styles: intent weights, push chance, rest threshold, chaos rate. |
+| `core/rng.js` | The bots' own seeded randomness (kept apart from the app's dice). |
+| `core/report.js` | HTML report + terminal summary + `results.json`. |
+| `core/fakefire/tree.js` | Firebase data model, shared by server and browser (§8). |
+| `core/fakefire/rules.js` | Evaluates a `database.rules.json` (§8). |
+| `core/fakefire/hub.js` | The stand-in server: SSE + POST, per-device in-order delivery, network delay, denials log, `idle()`. |
+| `core/fakefire/client.js` | The SDK stand-in (v8/compat API) served in place of `firebase-*-compat.js`. |
+| `core/fakefire/index.js` | `createHub`, `install(page, hub)`, `settle(hub, pages)`, `setOnline(page, on)`. |
+| `templates/adapter/` | Starter adapter `init` writes (`index.js`, `flows.js` with a "wanderer", `referee.js`). Placeholders `{{GAME}}`, `{{NAME}}`. |
+| `templates/agent/solo-rpg-playtester.md` | The AI playtester subagent `init` installs into `.claude/agents/`. |
+| `templates/skill/SKILL.md` | The project skill `init` installs into `.claude/skills/play-bots/` (`{{GAME}}`, `{{VERSION}}`). |
+| `.claude-plugin/plugin.json`, `marketplace.json`, `icon.png` | Claude Code plugin + marketplace (this repo is both). Validate with `claude plugin validate .`. |
+| `skills/install/SKILL.md`, `skills/port/SKILL.md` | Plugin skills → `/play-bots:install`, `/play-bots:port`. |
+| `examples/coin-quest/` | A tiny demo game + the smallest complete adapter (solo + a phone each, referee, invariant, drive hooks). Used by the self-test. |
+| `test/run.js` | Self-test (`npm test`, §11). |
+| `README.md` | User-facing: install, run, phone each, porting, AI player. Keep it in step with this file. |
+| `CHANGELOG.md` | One entry per release. |
+
+---
+
+## 5. Project layout the engine expects (in a game project)
+
+```
+<root>/                         nearest folder with package.json (or --root)
+  package.json                  devDependencies.play-bots = "github:arti47/play-bots#vX.Y.Z"; scripts bots / bots:quick
+  bots/adapters/<game>/index.js the adapter (+ flows.js, referee.js, any others it requires)
+  bots/reports/latest/          report (gitignored)
+  bots/.drive/                  driver state (gitignored)
+  .claude/agents/solo-rpg-playtester.md, .claude/skills/play-bots/SKILL.md   (from init)
+```
+Paths an adapter gives (`appRoot`, `network(mode).rulesFile`) are **relative to `<root>`**.
+Several adapters in one project → `--game <name>` (or `BOTS_GAME` for drive).
+
+---
+
+## 6. The adapter contract (stable API — see §10 before changing)
+
+`bots/adapters/<game>/index.js` exports:
+
+| Field | Required | Meaning |
+|---|---|---|
+| `name` | ✓ | Display name. |
+| `appRoot` | | Folder to serve, relative to the project root (default `.`). |
+| `entry` | | Page to open (default `/index.html`). |
+| `viewport` | | Default `{390×844}`. |
+| `blockRoutes` | | URL globs aborted on **one-device** runs (e.g. `**/firebasejs/**`). Ignored on networked modes. |
+| `modes` | ✓ | Mode names. Seeds derive from a mode's **index** in this list (`base + index × 7919`) — **append new modes at the end** or old seeds change. |
+| `quickModes` | | What `run --quick` plays (default: all modes). |
+| `quick`, `full` | ✓ | Option objects your session script reads (`sessions` is used by the runner). |
+| `modeLabel(mode)` | | Report label. |
+| `seats(mode)` | ✓ | `[{ role: "player" \| "gm", seat, device? }]`; `device` = index into `network(mode).devices`. |
+| `network(mode)` | | `null`, or `{ devices: [names], rulesFile, sdk = "**/firebasejs/**", latency = [30, 90] }` → a phone each. |
+| `initScript(mode)` | | Script string run before the app boots on every page (settings, skip tutorials). Guard it to run once (e.g. a `bots.init` flag). |
+| `screenMap` | | Core names → your tags. A value is a tag name, `{ tag }` or `{ css }`. The core uses `dialog-close`; it also reads `toast`. |
+| `styleHints` | | Per style, game leanings your flows read (professions, stat order…). |
+| `setup(ctx)` | ✓ | Seat the table, make characters. |
+| `playSession(ctx, i)` | ✓ | One session; called `opts.sessions` times. `ctx.mem.session` = i + 1. |
+| `finish(ctx)`, `story(ctx)` | | After the run; `story` → `[{ kind, text, mech? }]` for the report. |
+| `invariants(ctx)` | | `[{ type?, message, detail? }]`, run after **every** action on the acting device. |
+| `drive` | | Driver hooks (§7). |
+
+**Tags in the app:** `data-bot="name"` on every control a player uses and every number a referee
+needs; readings as `data-bot-*` attributes on the same element (`Screen.read` returns them
+camel-free: `data-bot-hpmax` → `hpmax`). Name by meaning (`roll-go`, `hero-vitals`), not looks.
+Tags must never change what players see or how the app behaves.
+
+### The ctx API (what flows use)
+
+`ctx.act(bot, label, fn)` runs one action on **that bot's device**. It passes a view `c` to
+`fn(c)`, catches throws as stalls, then runs the after-action checks: page errors on all devices,
+hub denials, invariants and the write-storm check.
+
+**Taps, reads and findings:**
+- `ctx.need(bot, name, opts, why)` taps a control the game needs; if it's missing or disabled, that's a stall.
+- `ctx.find(type, message, detail, bot)` reports a finding. Findings are de-duplicated by
+  `type|message`, counted, and get a screenshot (up to 40 per mode).
+- `ctx.log(bot, text)`
+- `ctx.screen.*`, `ctx.page`
+
+**Randomness and choices:**
+- `ctx.rng` is the bots' randomness; on a networked mode a view's rng is that bot's own stream.
+- `ctx.intent(bot, available)` picks an intent weighted by the bot's style.
+- `ctx.style(bot)`
+
+**Memory:**
+- `ctx.mem` is per device, inheriting a shared root.
+- `ctx.mem.stats` is shared and goes to the report.
+- `bot.mem` is per bot.
+
+**Phone-each runs:**
+- `ctx.on(bot)` is the view on that bot's device.
+- `ctx.settle(timeout)` waits until the hub and every device are quiet: no write or delivery in
+  flight, and no new write for `opts.quietMs` (default 900 ms), up to 15 s.
+- `ctx.setOnline(on)`, `ctx.devices`, `ctx.networked`, `ctx.hub`
+
+**Finding types:**
+- These fail a run: `error`, `stall`, `rules`, `invariant`, `consistency`, `sync`.
+- `note` doesn't.
+
+### Run options (`play-bots run`)
+
+| Option | Effect |
+|---|---|
+| `--quick` | Fixed base seed 1000; the adapter's `quick` opts; `quickModes`. |
+| `--modes a,b` | Only these modes. |
+| `--seed N` | Pins every mode to that seed. |
+| `--base N` | Replays a whole run. |
+| `--sessions N` | Campaign length. |
+| `--game <name>` | Picks an adapter when the project has several. |
+| `--parallel N` | Default 4 for quick runs, 2 for full runs. |
+| `--tabs` | Only the networked modes. |
+| `--latency a,b` | Network delay for the phone-each modes, in ms. |
+| `--no-offline` | Sets `opts.offline = false`; the adapter decides what that means. |
+| `--out dir` | Where the report goes. |
+| `--quiet` | Less output. |
+| `--root dir` | The project folder. |
+
+Exit codes: 0 when everything is clean, 1 when a mode failed, 2 on bad input or a crash.
+
+---
+
+## 7. The driver (`play-bots drive`) and its hooks
+
+**Built-in steps:**
+
+| Step | Effect |
+|---|---|
+| `new <mode> [seed]` | Runs `adapter.setup` on one device and saves the device storage. |
+| `state` | Prints what a player can see. |
+| `do "<label>"` | Presses a visible control by label: exact match first, then prefix, then contains; the top dialog first. |
+| `choose "<option>"` | Picks an option in a picker. |
+| `type "<text>"` | Fills the first empty text field. |
+
+Steps chain in one call. State lives in `bots/.drive/state.json`: device storage, mode, seed and
+route. Each call reloads the page, restores the storage, uses dice seed `seed×1000+n`, and calls
+`goRoute(lastRoute)`. Networked modes are refused.
+
+**Adapter hooks (`adapter.drive`), all optional:**
+
+| Hook | What it is |
+|---|---|
+| `selectors` | `{ dialog, dialogBody, dialogTitle, screen, toast }`, CSS. |
+| `route` | Page-side function source; returns the screen name. |
+| `goRoute` | Page-side function source; takes `(r)`. |
+| `stateLines` | Page-side function source; returns an array of lines. |
+| `verbs` | `{ name: { arg: bool, help, run: async ({ page, arg, say, press }) => string } }` |
+
+---
+
+## 8. fakefire — the stand-in Firebase (semantics that must stay true)
+
+**Data model (`tree.js`), shared by server and client:**
+- Values are validated like the SDK, with synchronous throws: `undefined`, functions, NaN or
+  Infinity, and keys containing `. # $ / [ ]` or control characters.
+- Empty objects and arrays are not stored, and setting null prunes empty parents.
+- Arrays are stored as objects keyed `"0","1",…`.
+- `val()` returns an array when every key is a non-negative integer and `max < 2 × count`.
+- Child order is integer keys numerically first, then strings.
+- Queries: `orderByChild` + `equalTo`, `orderByKey`, `limitToLast`, `limitToFirst`.
+- `{".sv":"timestamp"}` becomes the server time.
+
+**Rules (`rules.js`):**
+- `.read` and `.write` cascade: the first rule that grants, from the root down to the path, wins.
+  No rule means denied.
+- `$wildcards` bind the path segment.
+- `auth`, `data`, `newData`, `root` and `now` are in scope; an evaluation error means false.
+- `.validate` runs on the written subtree and its ancestors.
+- An `update` is checked path by path.
+
+**Wire protocol (`hub.js`), same origin as the app, under `/__fakefire/<hub id>/`:**
+- `GET stream?cid&uid` (SSE): first a `snapshot` event (`{tree, acked}`, serialised when sent),
+  then `op` events (`{from, seq, puts:[{path, value}]}`).
+- `POST write {cid, uid, seq, op, path, value}` returns `[{seq, ok, error?, path?}]`.
+- `POST read {cid, uid, path}` returns `{ok}`.
+- **Ordering:** the hub applies one device's writes in that device's `seq` order (out-of-order
+  POSTs are held). Each device gets messages **strictly in the order the hub sent them**, through a
+  FIFO per device drained by one timer. Each message is delayed (`latency/2` each way, seeded
+  jitter). Never schedule deliveries with independent timers: Node doesn't order same-millisecond
+  timers across durations, and that once delivered updates out of order.
+
+**Client (`client.js`):**
+- A local write applies at once and fires this device's listeners **synchronously**, as the SDK
+  does. It then goes to the server.
+- The visible tree is the server tree plus this device's pending writes. A pending write is
+  dropped on its echoed `op`, or by the snapshot's `acked` after a reconnect.
+- A refused write rolls back, rejects with `code: "PERMISSION_DENIED"`, and logs a `FIREBASE WARNING`.
+- A listener on an unreadable path never fires (it calls `cancel`).
+- `once` resolves after the snapshot.
+- Anonymous auth only. The uid persists in `localStorage["fakefire.uid"]`. Signing in again fires
+  no auth event.
+- Offline (`setOnline(false)`): writes queue and apply locally. Back online: a new stream, then the
+  snapshot, then the queued writes in order.
+- `onDisconnect` is a no-op. `transaction` is best-effort. Only `on("value")` is supported; other
+  event types log `fakefire:` and count as a page error.
+- `window.__fakefire` exposes `{ pending, unsent, online, ready, setOnline, idle, trace? }`.
+  Tracing is on with `FAKEFIRE_TRACE=1`.
+
+**Node side:**
+- `hub.denials` is surfaced as `sync` findings.
+- `hub.byPath` and `hub.stats` go to the report.
+- `FAKEFIRE_LOG=file` writes every write as a JSON line.
+
+**Not covered:** Google's servers, the real network, Google sign-in, Storage, Firestore. Projects
+must still play a session on real phones before relying on sync at a table.
+
+---
+
+## 9. init (`play-bots init`) — what it changes in a project
+
+The command is `npx --yes github:arti47/play-bots init`. Options: `--game <name>`, `--update`,
+`--no-install`, `--root <dir>`.
+
+**`package.json`** (created if missing):
+- `devDependencies.play-bots = "github:arti47/play-bots#v<this version>"`. With `--update`, the
+  pin moves to the version of the package that is running.
+- `playwright-core` is added unless the project already has a Playwright package.
+- Scripts: `bots` = `play-bots run` (it also replaces an old `node bots/run.js` script) and
+  `bots:quick` = `play-bots run --quick`.
+
+**Starter adapter:** `bots/adapters/<game>/` from the templates, **only if `index.js` is
+missing**. Your adapter is never overwritten.
+
+**`.gitignore`:** adds `bots/reports/` and `bots/.drive/` if missing.
+
+**`.claude/agents/solo-rpg-playtester.md` and `.claude/skills/play-bots/SKILL.md`:** written if
+missing, or always with `--update`. If git ignores them, init says so (use `git add -f`).
+
+**Install:** runs `npm install` unless `--no-install`.
+
+`npx github:arti47/play-bots` runs **`main`**. So `main` must always be releasable, and
+`package.json`'s version on `main` is the tag that init pins.
+
+---
+
+## 10. Versioning, releases and preventing divergence
+
+**One source of truth:** the engine lives **only here**.
+
+**Projects never copy `core/` or `lib/`.** They hold only their adapter and pin a tag. If a
+project needs engine behaviour:
+1. Generalise it here as a hook or option (with a default that keeps every other project working).
+2. Release it.
+3. Move the project's pin.
+
+Never patch `node_modules/play-bots` in place. Never fork the core into a project.
+
+**Semver on the adapter contract (§6–§9):**
+- **patch:** bug fixes, no contract change.
+- **minor:** new optional hooks, options or finding details. Existing adapters run unchanged.
+- **major:** anything that makes an existing adapter, its seeds or its tags behave differently. A
+  major change needs the owner's approval and a migration note in `CHANGELOG.md`.
+
+**Release checklist (every release):**
+1. `npm test` is green here.
+2. Play every consumer's quick set (§12) on the new code:
+   `npm i --no-save <path to play-bots>.tgz` (from `npm pack`), then `npm run bots:quick` in each
+   consumer. Use a packed tarball, not `npm link`; a symlinked package can't find
+   `playwright-core`.
+3. Bump the version in `package.json` **and** `.claude-plugin/plugin.json` (keep them equal).
+4. Update `CHANGELOG.md` and this file.
+5. `claude plugin validate .` passes.
+6. Commit to `main`, tag `vX.Y.Z`, then push `main` and the tag.
+7. In each consumer: `npx --yes github:arti47/play-bots init --update`, then `npm install`, then
+   its tests. Commit the moved pin and the lock file.
+
+---
+
+## 11. Self-test (`npm test` → `test/run.js`)
+
+`npm install` first; it needs a Chromium (§4 `env.js`). There are 23 checks:
+- **Data model:** empty objects dropped, arrays, sparse keys, SDK validation throws, null prunes.
+- **Rules:** own entry yes, others' no, GM-only node, no auth means no read.
+- **The demo game:** coin-quest plays clean in `solo` and `p2-tabs`.
+- **Planted bugs caught:** a wrong referee becomes a `rules` finding; a write the rules refuse
+  becomes a `sync` finding.
+- **init:** the pin, the scripts, the starter adapter, the agent, the skill and `.gitignore`;
+  `--update` leaves the adapter alone; the starter adapter plays an app straight away.
+- **Driver:** `new`, `do` plus an adapter verb, state carried between calls.
+
+A new behaviour gets a check here. A contract change also gets a check in coin-quest.
+
+---
+
+## 12. Consumers (projects that pin play-bots)
+
+| Project | Adapter | Pin | Notes |
+|---|---|---|---|
+| `arti47/dragonbane-player` | `bots/adapters/dragonbane/` (`index.js`, `flows.js`, `referee.js`, `tabs.js`, `drive.js`) | `v1.0.0` | 13 modes (`solo`; `p2–p4-gm`, `p2–p4-co`; the same six with `-tabs`). Quick set = 7 one-device modes + `p3-gm-tabs`, run inside its `npm test`. Its tests also require `play-bots/core/fakefire/*` (fakefire spec) and `play-bots/lib/run` (bots spec), and its `tests/serve.js` routes the hub. |
+
+Add a row when a project starts using play-bots. Before a major release, check every row.
+
+---
+
+## 13. Known limits / roadmap
+
+- **Backends:** a stand-in exists only for the Firebase Realtime Database (v8/compat SDK). For
+  Firestore, Supabase or a custom server, build a stand-in with the same shape: a hub routed by
+  `env.serve`, plus a client served in place of the SDK.
+- **Driver:** plays one device only (no networked modes).
+- **Timing:** phone-each runs replay each bot's *choices* from the seed. Timing between tabs can
+  change the exact story.
+- **Licence:** none yet (§3, open question).
+- **History, for context:** the phone-each mode found real sync bugs in the first consumer:
+  - Firebase dropping empty lists crashed other phones;
+  - fight changes from other phones never refreshed the screen;
+  - two phones echoed HP back and forth in thousands of writes a minute.
+
+  Those are the bug classes this engine exists to catch. Keep its checks sensitive to them (the
+  write-storm finding, cross-device comparisons after `settle`).

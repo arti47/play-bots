@@ -14,3 +14,4 @@ First release, lifted out of the Dragonbane Player app into its own package.
 - Claude Code plugin (`/play-bots:install`, `/play-bots:port`); `init` installs the playtester
   agent and a project skill.
 - `examples/coin-quest`: the smallest complete adapter (solo + a phone each).
+- `CLAUDE.md`: the project memory for Claude sessions on any account — decisions, contracts, release process, divergence rules.
