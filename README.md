@@ -120,7 +120,7 @@ that the bot runner serves in place of the Firebase SDK. Nothing goes to Google,
 setting up. It behaves like the real thing where apps trip up:
 
 - a local write shows on this phone at once, then goes out; every phone gets changes in server order, after a network delay;
-- your `database.rules.json` is enforced: a refused write rolls back and is reported;
+- your `database.rules.json` is enforced (including query-based read rules): a refused write rolls back and is reported;
 - empty objects and lists are not stored, and dense arrays come back as arrays;
 - bad values throw like the SDK (undefined, NaN, keys with `. # $ / [ ]`);
 - offline: writes queue and apply locally, and go out in order on reconnect.

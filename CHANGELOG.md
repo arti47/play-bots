@@ -1,6 +1,7 @@
 # Changelog
 
 ## Unreleased (on `main`)
+- fakefire: read rules see Firebase's `query` object (a listener's `orderByChild` / `equalTo` / limits), so query-based read rules (e.g. "members may list the heroes of their own campaign") work. A rules file without `query` behaves as before.
 - `init --main`: follow `main` instead of a release tag; adds the script `bots:update`. A project
   already on `main` stays on it with `init --update`. Contract unchanged.
 - `play-bots latest`: on a `#main` pin, installs the newest main into `node_modules` before a run

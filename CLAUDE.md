@@ -290,7 +290,7 @@ route. Each call reloads the page, restores the storage, uses dice seed `seed×1
 - `.read` and `.write` cascade: the first rule that grants, from the root down to the path, wins.
   No rule means denied.
 - `$wildcards` bind the path segment.
-- `auth`, `data`, `newData`, `root` and `now` are in scope; an evaluation error means false.
+- `auth`, `data`, `newData`, `root` and `now` are in scope, and for reads `query` (Firebase's names: `orderByChild`, `orderByKey`, `orderByValue`, `equalTo`, `limitToFirst`, `limitToLast`; a plain read has them unset), so query-based read rules work. An evaluation error means false.
 - `.validate` runs on the written subtree and its ancestors.
 - An `update` is checked path by path.
 

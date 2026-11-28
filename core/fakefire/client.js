@@ -125,7 +125,7 @@
       if (event !== "value") { console.warn(`fakefire: on("${event}") is not supported — only "value"`); return cb; }
       const l = { path: this._path, q: this._q, cb, spec: this._spec(), allowed: false, last: undefined };
       S.listeners.push(l);
-      whenReady().then(() => (S.online ? post("read", { cid, uid: Auth.uid, path: this._path }) : { ok: true })) /* offline: the cache answers */.then((r) => {
+      whenReady().then(() => (S.online ? post("read", { cid, uid: Auth.uid, path: this._path, q: this._q }) : { ok: true })) /* offline: the cache answers */.then((r) => {
         if (l.dead) return;
         if (r && r.ok) { l.allowed = true; fire(); }
         else { l.dead = true; console.warn(`FIREBASE WARNING: listen at /${this._path} failed: permission_denied`); if (typeof cancel === "function") { const e = new Error("permission_denied"); e.code = "PERMISSION_DENIED"; cancel(e); } }
@@ -134,7 +134,7 @@
     }
     off(event, cb) { const spec = this._spec(); S.listeners.forEach((l) => { if (l.spec === spec && (!cb || l.cb === cb)) l.dead = true; }); S.listeners = S.listeners.filter((l) => !l.dead); }
     once(event, cb) {
-      return whenReady().then(() => (S.online ? post("read", { cid, uid: Auth.uid, path: this._path }) : { ok: true })) /* offline: the cache answers */.then((r) => {
+      return whenReady().then(() => (S.online ? post("read", { cid, uid: Auth.uid, path: this._path, q: this._q }) : { ok: true })) /* offline: the cache answers */.then((r) => {
         if (!r || !r.ok) { const e = new Error("permission_denied at /" + this._path); e.code = "PERMISSION_DENIED"; throw e; }
         const snap = new DataSnapshot(this._path, T.query(T.get(S.visible, T.split(this._path)), this._q));
         if (cb) cb(snap);

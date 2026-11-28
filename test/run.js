@@ -33,6 +33,9 @@ const quietly = async (fn) => { const log = console.log; console.log = () => {};
   ok("rules: a GM-only node refuses a player", !R.canWrite(tree, tree, "rooms/x/gm/phase", { uid: "p" }));
   ok("rules: and lets the GM in", R.canWrite(tree, tree, "rooms/x/gm/phase", { uid: "g" }));
   ok("rules: no auth, no read", !R.canRead(tree, "rooms/x", null));
+  const RQ = makeRules({ rules: { items: { ".read": "auth !== null && query.orderByChild === 'room' && root.child('rooms/' + query.equalTo + '/members/' + auth.uid).exists()" } } });
+  ok("rules: a query-based read lets the matching query in", RQ.canRead(tree, "items", { uid: "p" }, { orderBy: "child", child: "room", equalTo: "x" }));
+  ok("rules: and refuses a plain read or another room", !RQ.canRead(tree, "items", { uid: "p" }) && !RQ.canRead(tree, "items", { uid: "p" }, { orderBy: "child", child: "room", equalTo: "y" }));
 
   // ---- the demo game ----
   const run = require("../lib/run");

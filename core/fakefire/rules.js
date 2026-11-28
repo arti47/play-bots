@@ -3,7 +3,9 @@
    its own rules forbid it:
      - .read / .write cascade: the first rule that grants, from the root down to the path, wins;
      - no rule on the way down = denied;
-     - $wildcards bind the path segment; auth, data, newData, root and now are in scope;
+     - $wildcards bind the path segment; auth, data, newData, root and now are in scope, and for a
+       read, query (orderByChild / orderByKey / orderByValue / equalTo / limitToFirst / limitToLast,
+       as Firebase names them) so query-based read rules work;
      - an error while evaluating (e.g. auth.uid with no auth) makes that rule false.
    .validate rules are checked on every node a write touches. */
 const T = require("./tree");
@@ -23,13 +25,21 @@ class RuleSnap {
   getPriority() { return null; }
 }
 
+// Firebase's query object in read rules (a plain read has every field unset).
+const NOQUERY = Object.freeze({ orderByKey: false, orderByPriority: false, orderByValue: false, orderByChild: null, startAt: null, endAt: null, equalTo: null, limitToFirst: null, limitToLast: null });
+function ruleQuery(q) {
+  if (!q) return NOQUERY;
+  return { ...NOQUERY, orderByKey: q.orderBy === "key", orderByValue: q.orderBy === "value", orderByChild: q.orderBy === "child" ? q.child : null,
+    equalTo: q.equalTo === undefined ? null : q.equalTo, limitToFirst: q.limitFirst == null ? null : q.limitFirst, limitToLast: q.limitLast == null ? (q.limit == null ? null : q.limit) : q.limitLast };
+}
+
 const cache = new Map();
 function compile(expr, vars) {
   const key = expr + "|" + vars.join(",");
   if (!cache.has(key)) {
     // The rules language is a subset of JS expressions; "$name" is a valid JS identifier.
     // eslint-disable-next-line no-new-func
-    cache.set(key, new Function("auth", "data", "newData", "root", "now", ...vars, `return (${expr});`));
+    cache.set(key, new Function("auth", "data", "newData", "root", "now", "query", ...vars, `return (${expr});`));
   }
   return cache.get(key);
 }
@@ -37,7 +47,7 @@ function compile(expr, vars) {
 function evalRule(rule, env) {
   if (rule === true || rule === false) return rule;
   const names = Object.keys(env.vars);
-  try { return compile(String(rule), names)(env.auth, env.data, env.newData, env.root, env.now, ...names.map((n) => env.vars[n])) === true; }
+  try { return compile(String(rule), names)(env.auth, env.data, env.newData, env.root, env.now, env.query || NOQUERY, ...names.map((n) => env.vars[n])) === true; }
   catch (_) { return false; }
 }
 
@@ -60,12 +70,12 @@ function makeRules(spec) {
     }
   }
 
-  function can(kind, oldRoot, newRoot, path, auth) {
+  function can(kind, oldRoot, newRoot, path, auth, q) {
     const parts = T.split(path);
     for (const { node, depth, vars } of walk(parts)) {
       if (node && node[kind] !== undefined) {
         const here = parts.slice(0, depth);
-        const ok = evalRule(node[kind], { auth, vars, now: Date.now(), root: new RuleSnap(oldRoot, []), data: new RuleSnap(oldRoot, here), newData: new RuleSnap(newRoot, here) });
+        const ok = evalRule(node[kind], { auth, vars, now: Date.now(), query: ruleQuery(q), root: new RuleSnap(oldRoot, []), data: new RuleSnap(oldRoot, here), newData: new RuleSnap(newRoot, here) });
         if (ok) return { ok: true, at: "/" + T.join(here) };
       }
     }
@@ -95,7 +105,7 @@ function makeRules(spec) {
   }
 
   return {
-    canRead: (tree, path, auth) => can(".read", tree, tree, path, auth).ok,
+    canRead: (tree, path, auth, q) => can(".read", tree, tree, path, auth, q).ok,
     canWrite: (oldRoot, newRoot, path, auth) => can(".write", oldRoot, newRoot, path, auth).ok,
     validates,
   };

@@ -101,7 +101,7 @@ function createHub({ rulesFile = null, rules = null, latency = [30, 90], seed = 
     handleRead(body) {
       this.stats.reads++;
       const auth = body.uid ? { uid: body.uid, provider: "anonymous", token: {} } : null;
-      const ok = R.canRead(this.tree, body.path, auth);
+      const ok = R.canRead(this.tree, body.path, auth, body.q);
       if (!ok) this.denials.push({ t: Date.now(), kind: "read", op: "listen", path: "/" + T.split(body.path).join("/"), uid: body.uid, cid: body.cid, error: "PERMISSION_DENIED" });
       return { ok };
     },
