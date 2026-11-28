@@ -5,7 +5,8 @@
   already on `main` stays on it with `init --update`. Contract unchanged.
 - `play-bots latest`: on a `#main` pin, installs the newest main into `node_modules` before a run
   (no lock change; offline → keeps the installed copy; `PLAY_BOTS_LATEST=0` skips). `init --main`
-  wires it into `pretest`, `prebots` and `prebots:quick`.
+  wires it into `pretest`, `prebots` and `prebots:quick`, with a fallback: if the installed copy
+  is too old to know `latest`, it installs the newest main; offline, it carries on.
 
 ## 1.0.0 — 2026-11-28
 

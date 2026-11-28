@@ -342,7 +342,9 @@ The command is `npx --yes github:arti47/play-bots init`. Options: `--game <name>
   pin moves to the version of the package that is running. With `--main` (or when the pin already
   ends in `#main`): `github:arti47/play-bots#main`, plus the script `bots:update` =
   `npm install --save-dev github:arti47/play-bots#main` (the lock records one commit of main; this
-  takes the newest), and `pretest` / `prebots` / `prebots:quick` = `play-bots latest` (an existing
+  takes the newest), and `pretest` / `prebots` / `prebots:quick` = `(play-bots latest || npm install --no-save
+  github:arti47/play-bots#main || echo …)` — the fallback covers an installed copy too old to know
+  `latest` (a pull without `npm install`), and offline it carries on (an existing
   pre-script becomes `play-bots latest && <it>`; never added twice), so every test and bot run uses
   the newest main. `--update` on a main project keeps `#main` and installs the newest main.
 - `playwright-core` is added unless the project already has a Playwright package.
