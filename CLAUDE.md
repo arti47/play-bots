@@ -364,6 +364,10 @@ Never patch `node_modules/play-bots` in place. Never fork the core into a projec
 4. Update `CHANGELOG.md` and this file.
 5. `claude plugin validate .` passes.
 6. Commit to `main`, tag `vX.Y.Z`, then push `main` and the tag.
+   **In Claude cloud sessions the git proxy refuses tag pushes (HTTP 403)**, though branch pushes
+   work. There, push `main`, then ask the owner to create the tag on GitHub: Releases → Draft a
+   new release → tag `vX.Y.Z` on `main` → Publish. Confirm with `git ls-remote --tags origin`
+   before moving any pin. From a local machine, push the tag normally.
 7. In each consumer: `npx --yes github:arti47/play-bots init --update`, then `npm install`, then
    its tests. Commit the moved pin and the lock file.
 
