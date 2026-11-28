@@ -15,6 +15,28 @@ engine in this repository; each game project adds a small **adapter**.
 
 ---
 
+## 0. Attached to another project's session? Install play-bots there
+
+If this repository was added to a session whose main project is a **different game app**, and the
+owner asks to install the play bots (or just added this repo with no other instruction), do this
+**in the game project's folder, not here**:
+
+1. Check it is a web app the bots can open: an `index.html`, or a build step that produces one.
+   Note the build output folder for `appRoot`, and say if there is a login wall.
+2. Run `npx --yes github:arti47/play-bots init`. If `npm install` fails because the pinned tag is
+   missing, tell the owner the release tag needs creating (§10 step 6); don't pin to anything else.
+3. Run `npx play-bots doctor`, then `npm run bots:quick`, and summarise the report
+   (`bots/reports/latest/index.html`).
+4. Add one line to that project's `CLAUDE.md`: *"The play bots come from `arti47/play-bots`
+   (engine changes go there, never here); only `bots/adapters/<game>/` lives in this repo."*
+5. Add the project to §12 (Consumers) **in this repo** and push it, following §1's git rule.
+6. Offer the next step: porting the bots to that game. Follow `skills/port/SKILL.md`, and ask the
+   design questions one at a time.
+
+Never copy `core/` or `lib/` into the game project (§10).
+
+---
+
 ## 1. Working with the owner
 
 These standing preferences come from the owner. Follow them unless the owner says otherwise in the
