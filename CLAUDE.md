@@ -380,7 +380,8 @@ Never patch `node_modules/play-bots` in place. Never fork the core into a projec
   major change needs the owner's approval and a migration note in `CHANGELOG.md`.
 
 **Projects that follow `main` (§12 Pin = `main`)** get every push to `main` on their next
-`npm run bots:update`, without a release. So **`main` must always be releasable**: before pushing
+`npm run bots:update` — or at once, if they take the newest main before each test run like
+dragonbane-player (`bots/latest.js`). So **`main` must always be releasable**: before pushing
 to `main`, run `npm test` here **and** play each main-following consumer's quick set on the new
 code (step 2 below). Work in progress goes on a branch, not `main`.
 
@@ -424,7 +425,7 @@ A new behaviour gets a check here. A contract change also gets a check in coin-q
 
 | Project | Adapter | Pin | Notes |
 |---|---|---|---|
-| `arti47/dragonbane-player` | `bots/adapters/dragonbane/` (`index.js`, `flows.js`, `referee.js`, `tabs.js`, `drive.js`) | `main` (since 2026-11-28; was `v1.0.0`) — update with `npm run bots:update` | 13 modes (`solo`; `p2–p4-gm`, `p2–p4-co`; the same six with `-tabs`). Quick set = 7 one-device modes + `p3-gm-tabs`, run inside its `npm test`. Its tests also require `play-bots/core/fakefire/*` (fakefire spec) and `play-bots/lib/run` (bots spec), and its `tests/serve.js` routes the hub. |
+| `arti47/dragonbane-player` | `bots/adapters/dragonbane/` (`index.js`, `flows.js`, `referee.js`, `tabs.js`, `drive.js`) | `main`, **automatic** (since 2026-11-28; was `v1.0.0`): its `bots/latest.js` installs the newest `main` before every `npm test` / bot run, so **a push to `main` here reaches it at once** | 13 modes (`solo`; `p2–p4-gm`, `p2–p4-co`; the same six with `-tabs`). Quick set = 7 one-device modes + `p3-gm-tabs`, run inside its `npm test`. Its tests also require `play-bots/core/fakefire/*` (fakefire spec) and `play-bots/lib/run` (bots spec), and its `tests/serve.js` routes the hub. |
 
 Add a row when a project starts using play-bots. Before a major release, check every row.
 
