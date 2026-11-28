@@ -3,6 +3,9 @@
 ## Unreleased (on `main`)
 - `init --main`: follow `main` instead of a release tag; adds the script `bots:update`. A project
   already on `main` stays on it with `init --update`. Contract unchanged.
+- `play-bots latest`: on a `#main` pin, installs the newest main into `node_modules` before a run
+  (no lock change; offline → keeps the installed copy; `PLAY_BOTS_LATEST=0` skips). `init --main`
+  wires it into `pretest`, `prebots` and `prebots:quick`.
 
 ## 1.0.0 — 2026-11-28
 

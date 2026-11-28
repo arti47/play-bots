@@ -20,4 +20,5 @@ description: How this project's play bots work (play-bots {{VERSION}}, adapter b
 - **Update play-bots:** `npx --yes github:arti47/play-bots init --update` (moves the version pin
   to the latest release and refreshes the agent and this skill; your adapter is never touched),
   then `npm install` and `npm run bots:quick`. A project on play-bots' `main` (pin ends in `#main`)
-  takes the newest main with `npm run bots:update`; `init --update` keeps it on main.
+  takes the newest main by itself before every `npm test` / bot run (`play-bots latest`);
+  `npm run bots:update` also moves the lock file's commit; `init --update` keeps it on main.

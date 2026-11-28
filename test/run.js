@@ -69,6 +69,10 @@ const quietly = async (fn) => { const log = console.log; console.log = () => {};
   await quietly(() => require("../lib/init").main(["--root", fresh, "--no-install", "--update"]));
   pm = JSON.parse(fs.readFileSync(path.join(fresh, "package.json"), "utf8"));
   ok("init --main follows main, adds bots:update, and --update keeps it on main", /#main$/.test(pm.devDependencies["play-bots"]) && /#main$/.test(pm.scripts["bots:update"] || ""), pm.devDependencies["play-bots"]);
+  ok("init --main runs play-bots latest before test and bot runs (once)", ["pretest", "prebots", "prebots:quick"].every((s) => pm.scripts[s] === "play-bots latest"), JSON.stringify(pm.scripts));
+  process.env.PLAY_BOTS_LATEST = "0";
+  ok("play-bots latest: PLAY_BOTS_LATEST=0 skips it", require("../lib/latest").main([], { root: fresh }) === 0);
+  delete process.env.PLAY_BOTS_LATEST;
   const starter = await quietly(() => run.main(["--quick", "--quiet", "--root", fresh, "--out", path.join(os.tmpdir(), "pb-test-c")]));
   ok("the starter adapter plays the app straight away", starter.results[0].pass && starter.results[0].steps > 5, starter.results[0].findings.map((f) => f.message).join(" · "));
 

@@ -3,6 +3,7 @@
      play-bots init [--game <name>] [--update] [--main] [--no-install]   set up this project
      play-bots run [options]                                    play every mode and write a report (play-bots run --help)
      play-bots drive <step> …                                   the AI player's one-beat-at-a-time driver (play-bots drive help)
+     play-bots latest                                           on a #main pin: install the newest main (init --main runs it before tests)
      play-bots doctor                                           check the browser, the adapter and the app folder
      play-bots version */
 const path = require("path");
@@ -41,6 +42,7 @@ async function main() {
   }
   if (cmd === "drive") return require("../lib/drive").main(rest);
   if (cmd === "init") return require("../lib/init").main(rest);
+  if (cmd === "latest") return require("../lib/latest").main(rest);
   if (cmd === "doctor") return doctor(rest);
   if (cmd === "version" || cmd === "--version" || cmd === "-v") { console.log(PKG.version); return 0; }
   console.log(require("fs").readFileSync(__filename, "utf8").split("*/")[0].replace(/^#!.*\n\/\*\s*/, ""));

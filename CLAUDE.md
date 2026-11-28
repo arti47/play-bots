@@ -120,6 +120,7 @@ were first built), then when the bots were lifted into this repo.
 | `lib/run.js` | `play-bots run` — modes, seeds, options, serve the app, `runAll`, write the report. Exports `main(argv)`. |
 | `lib/drive.js` | `play-bots drive` — the AI player's one-beat-at-a-time driver, with adapter hooks. Exports `main(argv, {root})`. |
 | `lib/init.js` | `play-bots init` — set up / update a project (§9). |
+| `lib/latest.js` | `play-bots latest` — on a `#main` pin, install the newest main into `node_modules` (`--no-save`) before a test or bot run; no network → keep the installed copy; `PLAY_BOTS_LATEST=0` skips. Exports `main(argv, {root})`. |
 | `core/index.js` | Library exports (`runAll`, `Screen`, `fakefire`, `report`, `run/drive/init` …). |
 | `core/env.js` | Static server (routes `/__fakefire/*` to the hubs), Chromium resolution (`CHROMIUM_BIN` → Playwright's → any `chromium-*/chrome-linux{,64}/chrome` under `PLAYWRIGHT_BROWSERS_PATH` or `/opt/pw-browsers`), seeded `Math.random` for pages. |
 | `core/runner.js` | Devices, seats, styles, `makeContext` (the ctx API, §6), `runMode`, `runAll`, finding types. |
@@ -341,7 +342,9 @@ The command is `npx --yes github:arti47/play-bots init`. Options: `--game <name>
   pin moves to the version of the package that is running. With `--main` (or when the pin already
   ends in `#main`): `github:arti47/play-bots#main`, plus the script `bots:update` =
   `npm install --save-dev github:arti47/play-bots#main` (the lock records one commit of main; this
-  takes the newest). `--update` on a main project keeps `#main` and installs the newest main.
+  takes the newest), and `pretest` / `prebots` / `prebots:quick` = `play-bots latest` (an existing
+  pre-script becomes `play-bots latest && <it>`; never added twice), so every test and bot run uses
+  the newest main. `--update` on a main project keeps `#main` and installs the newest main.
 - `playwright-core` is added unless the project already has a Playwright package.
 - Scripts: `bots` = `play-bots run` (it also replaces an old `node bots/run.js` script) and
   `bots:quick` = `play-bots run --quick`.
@@ -380,8 +383,8 @@ Never patch `node_modules/play-bots` in place. Never fork the core into a projec
   major change needs the owner's approval and a migration note in `CHANGELOG.md`.
 
 **Projects that follow `main` (§12 Pin = `main`)** get every push to `main` on their next
-`npm run bots:update` — or at once, if they take the newest main before each test run like
-dragonbane-player (`bots/latest.js`). So **`main` must always be releasable**: before pushing
+`npm run bots:update` — and, set up by `init --main`, at once: `play-bots latest` takes the newest
+main before every test and bot run. So **`main` must always be releasable**: before pushing
 to `main`, run `npm test` here **and** play each main-following consumer's quick set on the new
 code (step 2 below). Work in progress goes on a branch, not `main`.
 
@@ -425,7 +428,7 @@ A new behaviour gets a check here. A contract change also gets a check in coin-q
 
 | Project | Adapter | Pin | Notes |
 |---|---|---|---|
-| `arti47/dragonbane-player` | `bots/adapters/dragonbane/` (`index.js`, `flows.js`, `referee.js`, `tabs.js`, `drive.js`) | `main`, **automatic** (since 2026-11-28; was `v1.0.0`): its `bots/latest.js` installs the newest `main` before every `npm test` / bot run, so **a push to `main` here reaches it at once** | 13 modes (`solo`; `p2–p4-gm`, `p2–p4-co`; the same six with `-tabs`). Quick set = 7 one-device modes + `p3-gm-tabs`, run inside its `npm test`. Its tests also require `play-bots/core/fakefire/*` (fakefire spec) and `play-bots/lib/run` (bots spec), and its `tests/serve.js` routes the hub. |
+| `arti47/dragonbane-player` | `bots/adapters/dragonbane/` (`index.js`, `flows.js`, `referee.js`, `tabs.js`, `drive.js`) | `main`, **automatic** (since 2026-11-28; was `v1.0.0`): `play-bots latest` (its `pretest` / `prebots` / `prebots:quick`) installs the newest `main` before every `npm test` / bot run, so **a push to `main` here reaches it at once** | 13 modes (`solo`; `p2–p4-gm`, `p2–p4-co`; the same six with `-tabs`). Quick set = 7 one-device modes + `p3-gm-tabs`, run inside its `npm test`. Its tests also require `play-bots/core/fakefire/*` (fakefire spec) and `play-bots/lib/run` (bots spec), and its `tests/serve.js` routes the hub. |
 
 Add a row when a project starts using play-bots. Before a major release, check every row.
 

@@ -60,11 +60,14 @@ npm install && npm run bots:quick
 **Follow `main` instead of a release** (every change reaches the project, without waiting for a tag):
 
 ```bash
-npx --yes github:arti47/play-bots init --main     # pin #main, adds the script bots:update
-npm run bots:update                               # take the newest main (the lock file records one commit)
+npx --yes github:arti47/play-bots init --main     # pin #main; run `play-bots latest` before test / bots / bots:quick
 ```
 
-A project on `main` stays on `main` with `init --update`. The trade-off: a bad change on `main`
+From then on every `npm test`, `npm run bots` and `npm run bots:quick` first takes the newest
+`main` into `node_modules` (`play-bots latest`; package.json and the lock file are not touched, no
+network → it keeps the installed copy, `PLAY_BOTS_LATEST=0` skips it). `npm run bots:update` also
+moves the lock file's commit, the fallback for a fresh `npm ci`. A project on `main` stays on
+`main` with `init --update`. The trade-off: a bad change on `main`
 reaches every project that follows it on its next update.
 
 Needs Node 18+ and a Chromium the bots can find: Playwright's own browser, or set `CHROMIUM_BIN`.
