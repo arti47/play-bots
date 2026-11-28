@@ -84,7 +84,7 @@ were first built), then when the bots were lifted into this repo.
 | Where it lives | **One place:** this public repo, `arti47/play-bots`. Projects install it as a **GitHub dev dependency pinned to a release tag** — no npm publishing. |
 | Install command | **Both:** a terminal command (`npx --yes github:arti47/play-bots init`) and a **Claude Code plugin** (`/play-bots:install`, `/play-bots:port`). |
 | Visibility | Public repository. |
-| Licence | **Open question** — none yet (fine for the owner's own projects; nobody else may legally reuse it). Ask the owner before adding one. |
+| Licence | **None, by the owner's choice** (2026-11-28). The repo is public for easy installs; it is for the owner's own projects. Do not add a licence unless the owner asks. |
 
 ---
 
@@ -407,7 +407,7 @@ Add a row when a project starts using play-bots. Before a major release, check e
 - **Driver:** plays one device only (no networked modes).
 - **Timing:** phone-each runs replay each bot's *choices* from the seed. Timing between tabs can
   change the exact story.
-- **Licence:** none yet (§3, open question).
+- **Licence:** none, by choice (§3).
 - **History, for context:** the phone-each mode found real sync bugs in the first consumer:
   - Firebase dropping empty lists crashed other phones;
   - fight changes from other phones never refreshed the screen;
