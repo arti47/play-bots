@@ -103,7 +103,7 @@ were first built), then when the bots were lifted into this repo.
 | AI player | The Claude Code subagent, upgraded to seat a table. |
 | Port targets | Other Free League games, D&D 5e / d20 games, narrative games (PbtA, FitD) — all the owner's own web apps built like the first one. |
 | Characters | Mixed by seat (wizard-built / pre-made / quick). |
-| Where it lives | **One place:** this public repo, `arti47/play-bots`. Projects install it as a **GitHub dev dependency pinned to a release tag** — no npm publishing. |
+| Where it lives | **One place:** this public repo, `arti47/play-bots`. Projects install it as a **GitHub dev dependency** — no npm publishing. Default: **pinned to a release tag**. A project may instead **follow `main`** (`init --main`, script `bots:update`): the owner chose this for dragonbane-player on 2026-11-28. |
 | Install command | **Both:** a terminal command (`npx --yes github:arti47/play-bots init`) and a **Claude Code plugin** (`/play-bots:install`, `/play-bots:port`). |
 | Visibility | Public repository. |
 | Licence | **None, by the owner's choice** (2026-11-28). The repo is public for easy installs; it is for the owner's own projects. Do not add a licence unless the owner asks. |
@@ -334,11 +334,14 @@ must still play a session on real phones before relying on sync at a table.
 ## 9. init (`play-bots init`) — what it changes in a project
 
 The command is `npx --yes github:arti47/play-bots init`. Options: `--game <name>`, `--update`,
-`--no-install`, `--root <dir>`.
+`--main`, `--no-install`, `--root <dir>`.
 
 **`package.json`** (created if missing):
 - `devDependencies.play-bots = "github:arti47/play-bots#v<this version>"`. With `--update`, the
-  pin moves to the version of the package that is running.
+  pin moves to the version of the package that is running. With `--main` (or when the pin already
+  ends in `#main`): `github:arti47/play-bots#main`, plus the script `bots:update` =
+  `npm install --save-dev github:arti47/play-bots#main` (the lock records one commit of main; this
+  takes the newest). `--update` on a main project keeps `#main` and installs the newest main.
 - `playwright-core` is added unless the project already has a Playwright package.
 - Scripts: `bots` = `play-bots run` (it also replaces an old `node bots/run.js` script) and
   `bots:quick` = `play-bots run --quick`.
@@ -376,6 +379,11 @@ Never patch `node_modules/play-bots` in place. Never fork the core into a projec
 - **major:** anything that makes an existing adapter, its seeds or its tags behave differently. A
   major change needs the owner's approval and a migration note in `CHANGELOG.md`.
 
+**Projects that follow `main` (§12 Pin = `main`)** get every push to `main` on their next
+`npm run bots:update`, without a release. So **`main` must always be releasable**: before pushing
+to `main`, run `npm test` here **and** play each main-following consumer's quick set on the new
+code (step 2 below). Work in progress goes on a branch, not `main`.
+
 **Release checklist (every release):**
 1. `npm test` is green here.
 2. Play every consumer's quick set (§12) on the new code:
@@ -390,8 +398,9 @@ Never patch `node_modules/play-bots` in place. Never fork the core into a projec
    work. There, push `main`, then ask the owner to create the tag on GitHub: Releases → Draft a
    new release → tag `vX.Y.Z` on `main` → Publish. Confirm with `git ls-remote --tags origin`
    before moving any pin. From a local machine, push the tag normally.
-7. In each consumer: `npx --yes github:arti47/play-bots init --update`, then `npm install`, then
-   its tests. Commit the moved pin and the lock file.
+7. In each consumer pinned to a tag: `npx --yes github:arti47/play-bots init --update`, then
+   `npm install`, then its tests. Commit the moved pin and the lock file. Consumers on `main`:
+   `npm run bots:update`, its tests, commit the lock file.
 
 ---
 
@@ -415,7 +424,7 @@ A new behaviour gets a check here. A contract change also gets a check in coin-q
 
 | Project | Adapter | Pin | Notes |
 |---|---|---|---|
-| `arti47/dragonbane-player` | `bots/adapters/dragonbane/` (`index.js`, `flows.js`, `referee.js`, `tabs.js`, `drive.js`) | `v1.0.0` | 13 modes (`solo`; `p2–p4-gm`, `p2–p4-co`; the same six with `-tabs`). Quick set = 7 one-device modes + `p3-gm-tabs`, run inside its `npm test`. Its tests also require `play-bots/core/fakefire/*` (fakefire spec) and `play-bots/lib/run` (bots spec), and its `tests/serve.js` routes the hub. |
+| `arti47/dragonbane-player` | `bots/adapters/dragonbane/` (`index.js`, `flows.js`, `referee.js`, `tabs.js`, `drive.js`) | `main` (since 2026-11-28; was `v1.0.0`) — update with `npm run bots:update` | 13 modes (`solo`; `p2–p4-gm`, `p2–p4-co`; the same six with `-tabs`). Quick set = 7 one-device modes + `p3-gm-tabs`, run inside its `npm test`. Its tests also require `play-bots/core/fakefire/*` (fakefire spec) and `play-bots/lib/run` (bots spec), and its `tests/serve.js` routes the hub. |
 
 Add a row when a project starts using play-bots. Before a major release, check every row.
 

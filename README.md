@@ -35,7 +35,8 @@ npm run bots:quick
 
 The starter adapter already plays: a "wanderer" taps through the app, and the core reports JS
 errors, dead ends and sideways scrolling. Options: `--game <name>` names the adapter folder,
-`--no-install` skips `npm install`.
+`--no-install` skips `npm install`, `--main` follows play-bots' `main` branch instead of a release
+tag (see below).
 
 **In Claude Code**, add the plugin once (it works in every project afterwards):
 
@@ -55,6 +56,16 @@ Then, in any project:
 npx --yes github:arti47/play-bots init --update   # moves the pin, refreshes the agent and the skill; never touches your adapter
 npm install && npm run bots:quick
 ```
+
+**Follow `main` instead of a release** (every change reaches the project, without waiting for a tag):
+
+```bash
+npx --yes github:arti47/play-bots init --main     # pin #main, adds the script bots:update
+npm run bots:update                               # take the newest main (the lock file records one commit)
+```
+
+A project on `main` stays on `main` with `init --update`. The trade-off: a bad change on `main`
+reaches every project that follows it on its next update.
 
 Needs Node 18+ and a Chromium the bots can find: Playwright's own browser, or set `CHROMIUM_BIN`.
 `npx play-bots doctor` checks the browser, the adapter and the app folder.

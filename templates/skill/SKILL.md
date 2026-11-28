@@ -19,4 +19,5 @@ description: How this project's play bots work (play-bots {{VERSION}}, adapter b
 - **AI playtester:** the `solo-rpg-playtester` agent plays a session through `npx play-bots drive`.
 - **Update play-bots:** `npx --yes github:arti47/play-bots init --update` (moves the version pin
   to the latest release and refreshes the agent and this skill; your adapter is never touched),
-  then `npm install` and `npm run bots:quick`.
+  then `npm install` and `npm run bots:quick`. A project on play-bots' `main` (pin ends in `#main`)
+  takes the newest main with `npm run bots:update`; `init --update` keeps it on main.

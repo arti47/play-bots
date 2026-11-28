@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased (on `main`)
+- `init --main`: follow `main` instead of a release tag; adds the script `bots:update`. A project
+  already on `main` stays on it with `init --update`. Contract unchanged.
+
 ## 1.0.0 — 2026-11-28
 
 First release, lifted out of the Dragonbane Player app into its own package.

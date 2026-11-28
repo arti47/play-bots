@@ -64,6 +64,11 @@ const quietly = async (fn) => { const log = console.log; console.log = () => {};
   fs.writeFileSync(path.join(fresh, "bots/adapters/my-game/flows.js"), fs.readFileSync(path.join(fresh, "bots/adapters/my-game/flows.js"), "utf8") + "\n// mine\n");
   await quietly(() => require("../lib/init").main(["--root", fresh, "--no-install", "--update"]));
   ok("init --update never touches your adapter", /\/\/ mine/.test(fs.readFileSync(path.join(fresh, "bots/adapters/my-game/flows.js"), "utf8")));
+  await quietly(() => require("../lib/init").main(["--root", fresh, "--no-install", "--main"]));
+  let pm = JSON.parse(fs.readFileSync(path.join(fresh, "package.json"), "utf8"));
+  await quietly(() => require("../lib/init").main(["--root", fresh, "--no-install", "--update"]));
+  pm = JSON.parse(fs.readFileSync(path.join(fresh, "package.json"), "utf8"));
+  ok("init --main follows main, adds bots:update, and --update keeps it on main", /#main$/.test(pm.devDependencies["play-bots"]) && /#main$/.test(pm.scripts["bots:update"] || ""), pm.devDependencies["play-bots"]);
   const starter = await quietly(() => run.main(["--quick", "--quiet", "--root", fresh, "--out", path.join(os.tmpdir(), "pb-test-c")]));
   ok("the starter adapter plays the app straight away", starter.results[0].pass && starter.results[0].steps > 5, starter.results[0].findings.map((f) => f.message).join(" · "));
 

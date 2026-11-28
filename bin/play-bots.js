@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 /* play-bots — bots that play your tabletop-RPG web app through its real screens.
-     play-bots init [--game <name>] [--update] [--no-install]   set up this project
+     play-bots init [--game <name>] [--update] [--main] [--no-install]   set up this project
      play-bots run [options]                                    play every mode and write a report (play-bots run --help)
      play-bots drive <step> …                                   the AI player's one-beat-at-a-time driver (play-bots drive help)
      play-bots doctor                                           check the browser, the adapter and the app folder
