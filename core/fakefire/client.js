@@ -1,5 +1,5 @@
 /* bots/core/fakefire/client.js — the stand-in Firebase SDK (v8 "compat" API surface) served in
-   place of the gstatic firebase-*-compat.js scripts. Talks to hub.js over SSE + POST.
+   place of the gstatic firebase-*-compat.js scripts (modular.js wraps it for the v9+ modular SDK). Talks to hub.js over SSE + POST.
    Covers what a typical Realtime Database app uses: initializeApp, anonymous auth, ref / child /
    set / update / push / remove / once / on("value") / off, orderByChild / equalTo / limitToLast /
    limitToFirst, snapshots (val, key, forEach, exists, child), ServerValue.TIMESTAMP.
@@ -17,7 +17,7 @@
   const rid = (n) => { const a = new Uint8Array(n); crypto.getRandomValues(a); return [...a].map((x) => (x % 36).toString(36)).join(""); };
   const cid = "c" + rid(10);
   const S = {
-    cid, server: null, pending: [], visible: null, ready: false, online: true, seq: 0, listeners: [], waiters: [], es: null, unsent: [],
+    cid, server: null, pending: [], inflight: new Map(), visible: null, ready: false, online: true, seq: 0, listeners: [], waiters: [], es: null, unsent: [],
   };
   window.__fakefire = S;
 
@@ -50,6 +50,7 @@
       const d = JSON.parse(e.data);
       S.server = d.tree; S.ready = true;
       S.pending = S.pending.filter((w) => w.seq > (d.acked || 0)); // acks lost while offline
+      for (const [seq, w] of S.inflight) if (seq <= (d.acked || 0)) { S.inflight.delete(seq); w.resolve(); }
       flush(); recompute();
       const w = S.waiters; S.waiters = []; w.forEach((f) => f());
     });
@@ -64,18 +65,26 @@
     es.onerror = () => {};
   }
   const whenReady = () => (S.ready ? Promise.resolve() : new Promise((r) => S.waiters.push(r)));
+  // One connection keeps order: a read sent after a write is answered after that write lands.
+  // The writes to wait for are the ones sent before the read, taken at the call (not a later tick).
+  const readUp = (path, q) => { const earlier = Promise.all(S.pending.map((w) => w.done));
+    return whenReady().then(() => (S.online ? earlier.then(() => post("read", { cid, uid: Auth.uid, path, q })) : { ok: true })); }; /* offline: the cache answers */
   function flush() {
     if (!S.online || !S.ready) return;
     const batch = S.unsent; S.unsent = [];
-    for (const w of batch) post("write", { cid, uid: Auth.uid, seq: w.seq, op: w.op, path: w.path, value: w.value }).then((res) => {
-      const r = (res || []).find((x) => x.seq === w.seq);
-      if (r && !r.ok) {
-        S.pending = S.pending.filter((p) => p.seq !== w.seq); recompute();
+    // The server applies one device's writes in order, holding any that arrive early; each response
+    // settles every write it applied (this one, and any earlier-held ones it released). A write the
+    // server is still holding stays pending — its promise resolves only once it has really landed.
+    for (const w of batch) { S.inflight.set(w.seq, w); post("write", { cid, uid: Auth.uid, seq: w.seq, op: w.op, path: w.path, value: w.value }).then((res) => {
+      for (const r of res || []) {
+        const x = S.inflight.get(r.seq); if (!x) continue; S.inflight.delete(r.seq);
+        if (r.ok) { x.resolve(); continue; }
+        S.pending = S.pending.filter((p) => p.seq !== x.seq); recompute();
         const err = new Error(`${r.error}: Client doesn't have permission to access the desired data.`); err.code = "PERMISSION_DENIED";
-        console.warn(`FIREBASE WARNING: ${w.op} at ${r.path || "/" + w.path} failed: permission_denied`);
-        w.reject(err);
-      } else w.resolve();
-    }, () => { S.unsent.push(w); });
+        console.warn(`FIREBASE WARNING: ${x.op} at ${r.path || "/" + x.path} failed: permission_denied`);
+        x.reject(err);
+      }
+    }, () => { S.inflight.delete(w.seq); S.unsent.push(w); }); }
   }
   const post = (what, body) => fetch(`${CFG.base}/${what}`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) }).then((r) => r.json());
 
@@ -89,6 +98,7 @@
     let resolve, reject;
     const p = new Promise((a, b) => { resolve = a; reject = b; });
     const w = { seq: ++S.seq, op, path: T.join(T.split(path)), value, puts, resolve, reject };
+    w.done = p.then(() => {}, () => {});
     S.pending.push(w); S.unsent.push(w);
     recompute();
     flush();
@@ -125,7 +135,7 @@
       if (event !== "value") { console.warn(`fakefire: on("${event}") is not supported — only "value"`); return cb; }
       const l = { path: this._path, q: this._q, cb, spec: this._spec(), allowed: false, last: undefined };
       S.listeners.push(l);
-      whenReady().then(() => (S.online ? post("read", { cid, uid: Auth.uid, path: this._path, q: this._q }) : { ok: true })) /* offline: the cache answers */.then((r) => {
+      readUp(this._path, this._q).then((r) => {
         if (l.dead) return;
         if (r && r.ok) { l.allowed = true; fire(); }
         else { l.dead = true; console.warn(`FIREBASE WARNING: listen at /${this._path} failed: permission_denied`); if (typeof cancel === "function") { const e = new Error("permission_denied"); e.code = "PERMISSION_DENIED"; cancel(e); } }
@@ -134,7 +144,7 @@
     }
     off(event, cb) { const spec = this._spec(); S.listeners.forEach((l) => { if (l.spec === spec && (!cb || l.cb === cb)) l.dead = true; }); S.listeners = S.listeners.filter((l) => !l.dead); }
     once(event, cb) {
-      return whenReady().then(() => (S.online ? post("read", { cid, uid: Auth.uid, path: this._path, q: this._q }) : { ok: true })) /* offline: the cache answers */.then((r) => {
+      return readUp(this._path, this._q).then((r) => {
         if (!r || !r.ok) { const e = new Error("permission_denied at /" + this._path); e.code = "PERMISSION_DENIED"; throw e; }
         const snap = new DataSnapshot(this._path, T.query(T.get(S.visible, T.split(this._path)), this._q));
         if (cb) cb(snap);
@@ -214,5 +224,6 @@
     storage: () => app.storage(),
   };
   window.firebase = firebase;
+  window.__fakefireSDK = firebase;   // the modular stand-in (modular.js) wraps this
   connect();
 })();

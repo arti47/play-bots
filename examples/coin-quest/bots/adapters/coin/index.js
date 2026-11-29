@@ -22,13 +22,15 @@ module.exports = {
   appRoot: ".",
   entry: "/index.html",
   blockRoutes: ["**/firebasejs/**"],          // one device: no Firebase, the app keeps its log locally
-  modes: ["solo", "p2-tabs"],
-  quickModes: ["solo", "p2-tabs"],
+  modes: ["solo", "p2-tabs", "p2-tabs-modular"],     // new modes go at the end (seeds)
+  quickModes: ["solo", "p2-tabs", "p2-tabs-modular"],
   quick: { sessions: 1, beats: 3 },
   full: { sessions: 2, beats: 6 },
-  modeLabel: (m) => (m === "solo" ? "Solo" : "2 players · a phone each"),
-  seats: (m) => (m === "solo" ? [{ role: "player", seat: 1 }] : [{ role: "player", seat: 1, device: 0 }, { role: "player", seat: 2, device: 1 }]),
-  network: (m) => (m.endsWith("-tabs") ? { devices: ["P1's phone", "P2's phone"], rulesFile: "database.rules.json", sdk: "**/firebasejs/**", latency: [20, 60] } : null),
+  modeLabel: (m) => (m === "solo" ? "Solo" : m.endsWith("-modular") ? "2 players · a phone each · modular SDK" : "2 players · a phone each"),
+  seats: (m) => (!m.includes("-tabs") ? [{ role: "player", seat: 1 }] : [{ role: "player", seat: 1, device: 0 }, { role: "player", seat: 2, device: 1 }]),
+  network: (m) => (m.includes("-tabs") ? { devices: ["P1's phone", "P2's phone"], rulesFile: "database.rules.json", sdk: "**/firebasejs/**", latency: [20, 60] } : null),
+  // The modular mode imports the v9+ SDK (firebase-app.js, …): fakefire serves an ES module per file.
+  initScript: (m) => (m.endsWith("-modular") ? `(() => { try { localStorage.setItem("coin.sdk", "modular"); } catch (_) {} })();` : ""),
   screenMap: {},
   styleHints: {},
 

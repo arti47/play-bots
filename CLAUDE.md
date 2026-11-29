@@ -131,7 +131,8 @@ were first built), then when the bots were lifted into this repo.
 | `core/fakefire/tree.js` | Firebase data model, shared by server and browser (§8). |
 | `core/fakefire/rules.js` | Evaluates a `database.rules.json` (§8). |
 | `core/fakefire/hub.js` | The stand-in server: SSE + POST, per-device in-order delivery, network delay, denials log, `idle()`. |
-| `core/fakefire/client.js` | The SDK stand-in (v8/compat API) served in place of `firebase-*-compat.js`. |
+| `core/fakefire/client.js` | The SDK stand-in (v8/compat API) served in place of `firebase-*-compat.js`; also sets `window.__fakefireSDK`. |
+| `core/fakefire/modular.js` | The v9+ modular SDK stand-in: `modularKind(url)` tells `firebase-app.js` / `-auth.js` / `-database.js` / other files apart, and `moduleFor(kind, shim)` builds an ES module per file (the guarded compat stand-in + that file's modular exports as thin wrappers). |
 | `core/fakefire/index.js` | `createHub`, `install(page, hub)`, `settle(hub, pages)`, `setOnline(page, on)`. |
 | `templates/adapter/` | Starter adapter `init` writes (`index.js`, `flows.js` with a "wanderer", `referee.js`). Placeholders `{{GAME}}`, `{{NAME}}`. |
 | `templates/agent/solo-rpg-playtester.md` | The AI playtester subagent `init` installs into `.claude/agents/`. |
@@ -317,10 +318,17 @@ route. Each call reloads the page, restores the storage, uses dice seed `seed×1
   no auth event.
 - Offline (`setOnline(false)`): writes queue and apply locally. Back online: a new stream, then the
   snapshot, then the queued writes in order.
+- A write's promise resolves only when the server has applied it: each write response settles every write it applied (a held, out-of-order write waits for the response that released it), and a reconnect's `acked` settles the rest.
+- A read (a listener's first answer, `once`, `get`) goes up only after the writes this device sent *before* it have settled (taken at the call), as one real connection orders them. Offline, the cache answers at once.
 - `onDisconnect` is a no-op. `transaction` is best-effort. Only `on("value")` is supported; other
   event types log `fakefire:` and count as a page error.
 - `window.__fakefire` exposes `{ pending, unsent, online, ready, setOnline, idle, trace? }`.
   Tracing is on with `FAKEFIRE_TRACE=1`.
+
+**Modular SDK (`modular.js`):**
+- A request for `…/firebasejs/<v>/firebase-app.js`, `-auth.js` or `-database.js` is answered with an ES module. Every module carries the guarded stand-in (whichever file loads first runs it once per page), then exports the modular functions over it, so data quirks, rules, delay and offline match the compat stand-in.
+- Database: `getDatabase`, `ref`, `child`, `set`, `update`, `remove`, `push`, `get`, `onValue` (returns an unsubscribe; `onlyOnce`), `off`, `query` with `orderByChild` / `orderByKey` / `orderByValue` / `equalTo` / `limitToFirst` / `limitToLast` / `startAt` / `endAt`, `serverTimestamp`, `onDisconnect`, `runTransaction`, `goOffline` / `goOnline`. `onChild*` warn and do nothing.
+- Auth: `getAuth`, `signInAnonymously`, `onAuthStateChanged`, `signOut`; Google popup/redirect reject. Other files (Storage, Firestore, …) throw when used.
 
 **Node side:**
 - `hub.denials` is surfaced as `sync` findings.
@@ -412,12 +420,15 @@ code (step 2 below). Work in progress goes on a branch, not `main`.
 
 ## 11. Self-test (`npm test` → `test/run.js`)
 
-`npm install` first; it needs a Chromium (§4 `env.js`). There are 23 checks:
+`npm install` first; it needs a Chromium (§4 `env.js`). There are 37 checks:
 - **Data model:** empty objects dropped, arrays, sparse keys, SDK validation throws, null prunes.
 - **Rules:** own entry yes, others' no, GM-only node, no auth means no read.
-- **The demo game:** coin-quest plays clean in `solo` and `p2-tabs`.
+- **Write order:** an early write is held, then applied in order; a held write's promise waits; a read waits for earlier writes.
+- **Modular SDK:** files told apart, the database exports, one guarded stand-in per module.
+- **Screen:** a `data-bot-value` reading wins on a button; a field's live `.value` wins on a field.
+- **The demo game:** coin-quest plays clean in `solo`, `p2-tabs` and `p2-tabs-modular`.
 - **Planted bugs caught:** a wrong referee becomes a `rules` finding; a write the rules refuse
-  becomes a `sync` finding.
+  becomes a `sync` finding (compat and modular).
 - **init:** the pin, the scripts, the starter adapter, the agent, the skill and `.gitignore`;
   `--update` leaves the adapter alone; the starter adapter plays an app straight away.
 - **Driver:** `new`, `do` plus an adapter verb, state carried between calls.
@@ -431,6 +442,7 @@ A new behaviour gets a check here. A contract change also gets a check in coin-q
 | Project | Adapter | Pin | Notes |
 |---|---|---|---|
 | `arti47/dragonbane-player` | `bots/adapters/dragonbane/` (`index.js`, `flows.js`, `referee.js`, `tabs.js`, `drive.js`) | `main`, **automatic** (since 2026-11-28; was `v1.0.0`): `play-bots latest` (its `pretest` / `prebots` / `prebots:quick`) installs the newest `main` before every `npm test` / bot run, so **a push to `main` here reaches it at once** | 13 modes (`solo`; `p2–p4-gm`, `p2–p4-co`; the same six with `-tabs`). Quick set = 7 one-device modes + `p3-gm-tabs`, run inside its `npm test`. Its tests also require `play-bots/core/fakefire/*` (fakefire spec) and `play-bots/lib/run` (bots spec), and its `tests/serve.js` routes the hub. |
+| `arti47/dune-player` (Imperium Player) | `bots/adapters/imperium/` (`index.js`, `flows.js`, `referee.js`; `bots/package.json` = CommonJS, the app is ESM) | `v1.1.0` tag | 7 modes (`solo`; `p2-gm`, `p3-gm`, `p2-co`, `p3-co`; `p2-gm-tabs`, `p3-co-tabs`). Quick set = all 7. Uses the **modular** SDK (Firebase v10). The app has a real *This device only* setting the one-device modes switch on. |
 
 Add a row when a project starts using play-bots. Before a major release, check every row.
 
@@ -438,7 +450,7 @@ Add a row when a project starts using play-bots. Before a major release, check e
 
 ## 13. Known limits / roadmap
 
-- **Backends:** a stand-in exists only for the Firebase Realtime Database (v8/compat SDK). For
+- **Backends:** a stand-in exists only for the Firebase Realtime Database (v8/compat and v9+ modular SDKs; modular `onChild*` listeners are not supported). For
   Firestore, Supabase or a custom server, build a stand-in with the same shape: a hub routed by
   `env.serve`, plus a client served in place of the SDK.
 - **Driver:** plays one device only (no networked modes).

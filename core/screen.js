@@ -16,12 +16,13 @@ class Screen {
     if (where) for (const [k, v] of Object.entries(where)) s += v === true ? `[data-bot-${k}]` : `[data-bot-${k}="${cssStr(v)}"]`;
     return s;
   }
-  // Every visible match: its tag attributes (data-bot-x → x), text, value and state.
+  // Every visible match: its tag attributes (data-bot-x → x), text, value and state. `value` is a
+  // field's live value (input/select/textarea); on other elements a data-bot-value reading wins.
   async all(name, where) {
     return this.page.$$eval(this.sel(name, where), (els) => els.filter((e) => e.getClientRects().length && !e.closest("[hidden]")).map((e, i) => {
       const d = {};
       for (const [k, v] of Object.entries(e.dataset)) if (k.startsWith("bot") && k !== "bot") d[k[3].toLowerCase() + k.slice(4)] = v;
-      return { ...d, _i: i, text: (e.textContent || "").replace(/\s+/g, " ").trim(), value: e.value, checked: e.checked, disabled: !!e.disabled || e.getAttribute("aria-disabled") === "true",
+      return { ...d, _i: i, text: (e.textContent || "").replace(/\s+/g, " ").trim(), value: (/^(INPUT|SELECT|TEXTAREA)$/.test(e.tagName) || d.value === undefined) ? e.value : d.value, checked: e.checked, disabled: !!e.disabled || e.getAttribute("aria-disabled") === "true",
         options: e.tagName === "SELECT" ? [...e.options].map((o) => ({ value: o.value, text: o.textContent.trim(), disabled: o.disabled, ...Object.fromEntries(Object.entries(o.dataset).filter(([k]) => k.startsWith("bot")).map(([k, v]) => [k[3].toLowerCase() + k.slice(4), v])) })) : undefined };
     })).catch(() => []);
   }

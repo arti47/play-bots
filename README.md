@@ -113,7 +113,7 @@ A `note` is worth a look but doesn't fail the run.
 
 ## A phone each
 
-For apps on the Firebase Realtime Database (v8 / compat SDK), an adapter can give a mode a device
+For apps on the Firebase Realtime Database (v8 / compat or v9+ modular SDK), an adapter can give a mode a device
 per seat. Each seat gets its own browser tab with its own storage, like separate phones. The
 phones sync through **fakefire** (`core/fakefire/`), a stand-in for the Firebase Realtime Database
 that the bot runner serves in place of the Firebase SDK. Nothing goes to Google, and nothing needs

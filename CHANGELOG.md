@@ -1,6 +1,13 @@
 # Changelog
 
 ## Unreleased (on `main`)
+
+## 1.1.0 — 2026-11-29
+
+- fakefire: a stand-in for the **v9+ modular SDK** (`core/fakefire/modular.js`). Apps that `import { … } from ".../firebasejs/<v>/firebase-database.js"` now run a phone each. Database, anonymous auth and app functions are wrappers over the same stand-in, so rules, delay and offline behave alike. `onChild*` listeners are not supported.
+- fakefire fix: a write the server held (it arrived before an earlier one) resolved its promise at once. Code waiting on it could then read data that wasn't there yet. Writes now resolve when they really land, and reads wait for this device's earlier writes, as one real connection keeps order.
+- Screen: a `data-bot-value` reading on a non-field (a button, a chip) is no longer overwritten by the element's `.value` (a button's is `""`). Fields still read their live value.
+- coin-quest: new mode `p2-tabs-modular` (the same game on the modular SDK).
 - fakefire: read rules see Firebase's `query` object (a listener's `orderByChild` / `equalTo` / limits), so query-based read rules (e.g. "members may list the heroes of their own campaign") work. A rules file without `query` behaves as before.
 - `init --main`: follow `main` instead of a release tag; adds the script `bots:update`. A project
   already on `main` stays on it with `init --update`. Contract unchanged.

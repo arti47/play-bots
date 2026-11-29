@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 /* play-bots self-test (npm test): the stand-in Firebase's data model and rules, the demo game
-   played clean in both modes, planted bugs caught (a wrong referee → rules finding, a write the
+   played clean in every mode (incl. the v9+ modular SDK), planted bugs caught (a wrong referee → rules finding, a write the
    rules refuse → sync finding), init on a fresh project, and the AI player's driver. */
 const fs = require("fs");
 const os = require("os");
@@ -37,6 +37,25 @@ const quietly = async (fn) => { const log = console.log; console.log = () => {};
   ok("rules: a query-based read lets the matching query in", RQ.canRead(tree, "items", { uid: "p" }, { orderBy: "child", child: "room", equalTo: "x" }));
   ok("rules: and refuses a plain read or another room", !RQ.canRead(tree, "items", { uid: "p" }) && !RQ.canRead(tree, "items", { uid: "p" }, { orderBy: "child", child: "room", equalTo: "y" }));
 
+  // ---- write order ----
+  const { createHub } = require("../core/fakefire/hub");
+  const ho = createHub({ rules: { ".read": true, ".write": true } });
+  const early = ho.handleWrite({ cid: "c1", uid: "u", seq: 2, op: "set", path: "b", value: 2 });
+  const late = ho.handleWrite({ cid: "c1", uid: "u", seq: 1, op: "set", path: "a", value: 1 });
+  eq("a write that arrives early is held, then applied in order", [early.map((r) => r.seq), late.map((r) => r.seq)], [[], [1, 2]]);
+  ho.close();
+  const cli = fs.readFileSync(path.join(__dirname, "../core/fakefire/client.js"), "utf8");
+  ok("a held write's promise waits for the response that applied it", /S\.inflight\.get\(r\.seq\)/.test(cli) && !/else w\.resolve\(\)/.test(cli));
+  ok("a read waits for this device's earlier writes", /const earlier = Promise\.all\(S\.pending\.map[\s\S]{0,160}earlier\.then\(\(\) => post\("read"/.test(cli));
+
+  // ---- the modular SDK stand-in ----
+  const { modularKind, moduleFor } = require("../core/fakefire/modular");
+  const V = "https://www.gstatic.com/firebasejs/10.12.2/";
+  eq("modular files are told apart from compat scripts", ["firebase-app.js", "firebase-auth.js", "firebase-database.js", "firebase-storage.js", "firebase-app-compat.js", "firebase-database-compat.js"].map((f) => modularKind(V + f)), ["app", "auth", "database", "other", null, null]);
+  const dbMod = moduleFor("database", "/*shim*/");
+  ok("the database module exports what a modular app calls", ["getDatabase", "ref", "child", "get", "set", "update", "remove", "push", "onValue", "off", "query", "orderByChild", "equalTo", "limitToLast", "serverTimestamp", "onDisconnect", "runTransaction"].every((n) => new RegExp(`export (function ${n}\\b|const[^;]*\\b${n}\\b)`).test(dbMod)));
+  ok("every modular module carries the guarded stand-in once", /if \(!window\.__fakefireSDK\) \{\n\/\*shim\*\/\n\}/.test(dbMod) && /window\.__fakefireSDK = firebase/.test(fs.readFileSync(path.join(__dirname, "../core/fakefire/client.js"), "utf8")));
+
   // ---- the demo game ----
   const run = require("../lib/run");
   const res = await quietly(() => run.main(["--quick", "--quiet", "--root", DEMO, "--out", path.join(os.tmpdir(), "pb-test-demo")]));
@@ -52,7 +71,21 @@ const quietly = async (fn) => { const log = console.log; console.log = () => {};
   const rulesFile = path.join(os.tmpdir(), "pb-deny.rules.json");
   fs.writeFileSync(rulesFile, JSON.stringify({ rules: { log: { ".read": "auth !== null", ".write": false } } }));
   const denied = await runAll({ adapter: { ...base, network: (m) => ({ ...base.network(m), rulesFile }) }, modes: ["p2-tabs"], seedFor: () => 6, opts: { sessions: 1, beats: 2 }, baseUrl: url, outDir: path.join(os.tmpdir(), "pb-test-b"), root: DEMO });
+  const deniedM = await runAll({ adapter: { ...base, network: (m) => ({ ...base.network(m), rulesFile }) }, modes: ["p2-tabs-modular"], seedFor: () => 6, opts: { sessions: 1, beats: 2 }, baseUrl: url, outDir: path.join(os.tmpdir(), "pb-test-b2"), root: DEMO });
+  ok("the modular SDK: a refused write is reported as sync too", !deniedM[0].pass && deniedM[0].findings.some((f) => f.type === "sync" && /refused/.test(f.message)), deniedM[0].findings.map((f) => f.type + ": " + f.message).join(" · "));
   ok("a write the rules refuse is reported as sync", !denied[0].pass && denied[0].findings.some((f) => f.type === "sync" && /refused/.test(f.message)), denied[0].findings.map((f) => f.type + ": " + f.message).join(" · "));
+  // A data-bot-value reading on a non-field element is the reading, not the element's .value.
+  {
+    const { launch } = require("../core/env");
+    const { Screen } = require("../core/screen");
+    const browser = await launch();
+    const page = await browser.newPage();
+    await page.setContent('<button data-bot="pool" data-bot-value="4">4</button><input data-bot="name" data-bot-value="x" value="typed">');
+    const sc = new Screen(page);
+    const b = await sc.read("pool"), f = await sc.read("name");
+    ok("Screen.read: data-bot-value on a button is the reading; a field keeps its live value", b && b.value === "4" && f && f.value === "typed", JSON.stringify([b && b.value, f && f.value]));
+    await browser.close();
+  }
   server.close();
 
   // ---- init on a fresh project ----

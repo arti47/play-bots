@@ -11,10 +11,22 @@
 <h2>Story</h2><ol id="log"></ol>
 <script>
   // Synced when the Firebase SDK is present (a phone each), local otherwise (one device).
-  const synced = typeof firebase !== "undefined";
-  let db = null, entries = [];
+  // coin.sdk = "modular" plays the same game on the v9+ modular SDK (ES module imports).
+  const modular = (() => { try { return localStorage.getItem("coin.sdk") === "modular"; } catch (_) { return false; } })();
+  const synced = modular || typeof firebase !== "undefined";
+  let db = null, entries = [], pushEntry = null;
   const render = () => { document.getElementById("log").innerHTML = entries.map((e) => `<li data-bot="log-entry">${e.text}</li>`).join(""); };
-  if (synced) {
+  if (modular) {
+    const V = "https://www.gstatic.com/firebasejs/10.12.2";
+    Promise.all([import(V + "/firebase-app.js"), import(V + "/firebase-auth.js"), import(V + "/firebase-database.js")]).then(([A, U, D]) => {
+      const app = A.initializeApp({ apiKey: "demo", databaseURL: "https://demo.firebaseio.com" });
+      U.signInAnonymously(U.getAuth(app));
+      const d = D.getDatabase(app);
+      pushEntry = (e) => D.push(D.ref(d, "log"), e);
+      setTimeout(() => D.onValue(D.query(D.ref(d, "log"), D.orderByChild("ts")), (s) => { entries = []; s.forEach((c) => { entries.push(c.val()); }); render(); }), 50);
+    });
+  } else if (synced) {
+    pushEntry = (e) => db.ref("log").push(e);
     firebase.initializeApp({ apiKey: "demo", databaseURL: "https://demo.firebaseio.com" });
     db = firebase.database();
     firebase.auth && firebase.auth().signInAnonymously();
@@ -26,7 +38,7 @@
     r.hidden = false; r.textContent = `Rolled ${roll} vs ${level}: ${ok ? "success" : "failure"}`;
     Object.assign(r.dataset, { botRoll: roll, botTarget: level, botOutcome: ok ? "success" : "failure" });
     const e = { text: `A roll of ${roll} — ${ok ? "it works" : "it fails"}.`, ts: Date.now() };
-    if (synced) db.ref("log").push(e); else { entries.push(e); localStorage.setItem("coin.log", JSON.stringify(entries)); render(); }
+    if (synced) pushEntry && pushEntry(e); else { entries.push(e); localStorage.setItem("coin.log", JSON.stringify(entries)); render(); }
   };
 </script>
 </body></html>

@@ -1,6 +1,6 @@
 {
   "name": "play-bots",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "description": "Bots that play your tabletop-RPG web app through its real screens — solo, or a table of 2–4 on one device or a phone each (stand-in Firebase) — and report stalls, rules mismatches and sync bugs.",
   "main": "core/index.js",
   "bin": { "play-bots": "bin/play-bots.js" },
