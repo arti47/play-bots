@@ -3,8 +3,11 @@
    and the core reports JS errors, dead ends and sideways scrolling. Grow it into real play:
      1. Tag your app's controls with data-bot="…" (readings as data-bot-* attributes).
      2. Write flows.js: how to do each thing (make a character, roll, rest, fight, advance…).
-     3. Write referee.js from the rulebook: work each result out from what is on screen.
+     3. List every rule the rulebook defines in `rules` below (the rules inventory), then write
+        referee.js from the rulebook: work each result out from what is on screen, and report it
+        with ctx.verify(bot, ruleId, findings) so the report shows which rules a run really checked.
      4. Replace playSession with your game's session: scenes, beats, fights, the end of a session.
+     5. Add `mutants` (planted bugs) and run `npx play-bots mutate` to prove the referee catches them.
    Porting guide: node_modules/play-bots/README.md. In Claude Code: "port the play bots to this game". */
 const F = require("./flows");
 const ref = require("./referee");
@@ -31,6 +34,15 @@ module.exports = {
   initScript(m) {
     return `(() => { try { if (localStorage.getItem("bots.init")) return; localStorage.setItem("bots.init", "1"); } catch (_) {} })();`;
   },
+
+  // The rules inventory: every number, table and procedure in the rulebook, one entry each, written
+  // from the book (not from the referee). status: "checked" (a ctx.verify check exists) · "manual"
+  // (GM judgement, flavour — say why) · "gap" (not checked yet — say why). The report shows coverage.
+  rules: [
+    // { id: "roll", rule: "A test succeeds on d20 ≤ skill", cite: "Core p. 12", status: "checked" },
+  ],
+  // Planted bugs (npx play-bots mutate): { id, rule, file, find, replace, modes? } — each must be caught.
+  mutants: [],
 
   // The core's names → your tags (identity unless listed). "dialog-close" closes the top dialog.
   screenMap: { "dialog-close": { css: "[role=dialog] [aria-label*=lose i], dialog[open] [aria-label*=lose i], .modal-close" } },

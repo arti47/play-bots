@@ -61,6 +61,18 @@ const quietly = async (fn) => { const log = console.log; console.log = () => {};
   const res = await quietly(() => run.main(["--quick", "--quiet", "--root", DEMO, "--out", path.join(os.tmpdir(), "pb-test-demo")]));
   for (const r of res.results) ok(`demo ${r.mode} plays clean (${r.steps} actions)`, r.pass, r.findings.map((f) => f.message).join(" · "));
 
+  // ---- rules coverage ----
+  const cov = require("../core/coverage");
+  eq("an inventory needs ids, a rule, a known status and a why for manual/gap", cov.validate([{ id: "a", rule: "x", status: "checked" }, { id: "a", rule: "y", status: "gap" }, { id: "b", status: "maybe" }]),
+    ['rule "a": the id is used twice', 'rule "a": a gap rule needs a "why"', 'rule "b": needs a "rule" (what the book says)', 'rule "b": status must be checked / manual / gap, not "maybe"']);
+  const sum = cov.summarize([{ id: "r1", rule: "x", status: "checked" }, { id: "r2", rule: "y", status: "checked" }, { id: "r3", rule: "z", status: "gap", why: "later" }, { id: "r4", rule: "w", status: "manual", why: "GM" }], [{ mode: "m", coverage: { r1: 3, zz: 1 } }]);
+  eq("coverage sorts rules into exercised / not exercised / manual / gap, and flags unknown checks", [sum.exercised, sum.idle, sum.manual, sum.gaps, sum.unknown], [1, ["r2"], ["r4"], ["r3"], ["zz"]]);
+  ok("no inventory: coverage says it is unknown", /no rules inventory/.test(cov.terminal(cov.summarize(undefined, []))));
+  ok("the demo run counts its checks (roll-under, d20-range)", res.cover.inventory && res.cover.exercised === 2 && res.cover.idle.length === 0 && res.cover.manual.length === 1, JSON.stringify(res.cover.hits));
+  ok("the report shows the rules matrix", /Rules coverage/.test(fs.readFileSync(res.file, "utf8")) && fs.existsSync(path.join(path.dirname(res.file), "coverage.json")));
+  const strict = await quietly(() => run.main(["--quick", "--quiet", "--strict-coverage", "--modes", "solo", "--root", DEMO, "--out", path.join(os.tmpdir(), "pb-test-strict")]));
+  ok("--strict-coverage passes when every checked rule ran", !strict.coverageFails);
+
   // ---- planted bugs are caught ----
   const { runAll } = require("../core/runner");
   const { serve } = require("../core/env");
@@ -74,6 +86,19 @@ const quietly = async (fn) => { const log = console.log; console.log = () => {};
   const deniedM = await runAll({ adapter: { ...base, network: (m) => ({ ...base.network(m), rulesFile }) }, modes: ["p2-tabs-modular"], seedFor: () => 6, opts: { sessions: 1, beats: 2 }, baseUrl: url, outDir: path.join(os.tmpdir(), "pb-test-b2"), root: DEMO });
   ok("the modular SDK: a refused write is reported as sync too", !deniedM[0].pass && deniedM[0].findings.some((f) => f.type === "sync" && /refused/.test(f.message)), deniedM[0].findings.map((f) => f.type + ": " + f.message).join(" · "));
   ok("a write the rules refuse is reported as sync", !denied[0].pass && denied[0].findings.some((f) => f.type === "sync" && /refused/.test(f.message)), denied[0].findings.map((f) => f.type + ": " + f.message).join(" · "));
+  // ---- mutants: a planted bug is caught; one the run can't notice is missed; a stale one is flagged ----
+  {
+    const { playMutant } = require("../lib/mutate");
+    const mut = (m) => quietly(() => playMutant({ adapter: base, m: { modes: ["solo"], file: "index.html", ...m }, url, outDir: path.join(os.tmpdir(), "pb-test-mut"), root: DEMO, parallel: 1 }));
+    const caught = await mut({ id: "flip", rule: "roll-under", find: "ok = roll <= level", replace: "ok = roll > level" });
+    ok("mutate: a planted rules bug is caught, by that rule's check", caught.status === "caught" && caught.onRule, caught.by);
+    const missed = await mut({ id: "nothing", rule: "roll-under", find: "level = 10", replace: "level = 10 " });
+    ok("mutate: a change no check notices is reported as missed", missed.status === "missed", missed.by);
+    const stale = await mut({ id: "gone", find: "this text is not in the app", replace: "x" });
+    ok("mutate: a mutant whose text is gone is reported as stale", stale.status === "stale", stale.by);
+    ok("mutate: the file on disk is never changed", fs.readFileSync(path.join(DEMO, "index.html"), "utf8").includes("ok = roll <= level"));
+  }
+
   // A data-bot-value reading on a non-field element is the reading, not the element's .value.
   {
     const { launch } = require("../core/env");

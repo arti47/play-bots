@@ -18,10 +18,17 @@ decision is theirs (which modes, how many players, GM or GM-less, which rules to
    `initScript`, `screenMap`, `styleHints`).
 4. **Flows** in `flows.js`: one function per thing a player does, using only `ctx.screen` taps and
    reads (`tap`, `type`, `choose`, `read`, `all`, `waitFor`) and `ctx.need` for required controls.
-5. **Referee** in `referee.js`, written from the rulebook, never from the app's code.
+5. **Rules inventory + referee.** First list every rule the rulebook defines in `adapter.rules`
+   (one entry per number, table and procedure, with a citation): this is the list coverage is
+   measured against, so write it from the book, not from what the referee does. Then write
+   `referee.js` from the rulebook, never from the app's code, and report every check through
+   `ctx.verify(bot, ruleId, findings)`. Mark what you can't check `manual` or `gap` with a reason
+   and tell the user what those are — a clean run only covers the rules that are `checked` and ran.
+   Add `mutants` for the checked rules and run `npx play-bots mutate`: a missed mutant is a weak check.
 6. **Session script** (`setup`, `playSession`, `finish`, `story`, `invariants`).
 7. **Run** `npx play-bots run --quick --modes solo` until clean, then the group modes, then full
-   runs (`npm run bots`). Every finding is either an app bug (fix it, with the user's agreement if
+   runs (`npm run bots`). Read the report's **Rules coverage**: a checked rule that was "not
+   exercised" means no bot did the thing — extend the flows until it runs (`--strict-coverage` gates it). Every finding is either an app bug (fix it, with the user's agreement if
    it changes behaviour) or a bot mistake (fix the bot). Say which, every time.
 8. **A phone each** (optional, Firebase Realtime Database apps): add `network(mode)` and a
    `device` per seat; act through `ctx.on(bot)` and call `ctx.settle()` before comparing devices.

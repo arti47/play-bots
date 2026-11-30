@@ -3,6 +3,7 @@
    plus a pass/fail summary for the terminal. Game-neutral. */
 const fs = require("fs");
 const path = require("path");
+const coverage = require("./coverage");
 
 const esc = (s) => String(s ?? "").replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
 const TYPE_LABEL = { error: "JS error", stall: "Play stalls", rules: "Rules mismatch", invariant: "Broken invariant", consistency: "Views disagree", sync: "Sync / database", note: "Worth a look" };
@@ -21,7 +22,19 @@ function terminal(results, { game, seedNote }) {
   return lines.join("\n");
 }
 
-function html(results, { game, title, cmd }) {
+// The rules matrix: every rule in the inventory, its status and how often its check ran.
+function coverageCard(s) {
+  if (!s) return "";
+  if (!s.inventory) return `<section class="mode cov"><header><h2>Rules coverage</h2><span class="badge">Unknown</span></header><p>This adapter has no rules inventory (<code>adapter.rules</code>), so there is no record of which rules the referee checks. A clean run only says the checks that exist found nothing.</p></section>`;
+  const tag = (x) => x.status === "checked" ? (x.hits ? `<span class="st ok">checked · ${x.hits}×</span>` : `<span class="st idle">checked · not exercised</span>`) : x.status === "manual" ? `<span class="st man">manual</span>` : `<span class="st gap">gap</span>`;
+  const pct = s.total ? Math.round((100 * s.exercised) / s.total) : 0;
+  return `<section class="mode cov"><header><h2>Rules coverage</h2><span class="badge">${pct}%</span></header>
+    <p class="meta">${s.exercised} of ${s.total} rules checked in this run · ${s.idle.length} checked but not exercised · ${s.manual.length} manual · ${s.gaps.length} gaps${s.unknown.length ? ` · ${s.unknown.length} checks missing from the inventory (${esc(s.unknown.join(", "))})` : ""}</p>
+    ${s.problems.length ? `<ul class="fl">${s.problems.map((p) => `<li class="f t-rules">${esc(p)}</li>`).join("")}</ul>` : ""}
+    <div class="tw"><table class="seats"><thead><tr><th>Rule</th><th>Status</th><th>Source</th></tr></thead><tbody>${s.rows.map((x) => `<tr><td><b>${esc(x.id)}</b><br>${esc(x.rule)}${x.why ? `<br><small>${esc(x.why)}</small>` : ""}</td><td>${tag(x)}</td><td>${esc(x.cite)}</td></tr>`).join("")}</tbody></table></div></section>`;
+}
+
+function html(results, { game, title, cmd, cover }) {
   const total = results.length, ok = results.filter((r) => r.pass).length;
   const when = new Date().toISOString().replace("T", " ").slice(0, 16) + " UTC";
   const modeCard = (r) => {
@@ -48,10 +61,12 @@ h1{margin:0 0 4px}.sub{color:var(--soft);margin:0 0 16px}.sum{display:flex;flex-
 .mode{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:14px;margin:0 0 14px}.mode header{display:flex;justify-content:space-between;align-items:center;gap:8px}.mode h2{margin:0;font-size:1.2rem}.badge{padding:2px 10px;border-radius:99px;font-weight:600}.pass .badge{background:color-mix(in srgb,var(--ok) 18%,transparent);color:var(--ok)}.fail .badge{background:color-mix(in srgb,var(--bad) 18%,transparent);color:var(--bad)}
 .meta,.fd,.cnt,.stats{color:var(--soft);font-size:.9rem}code{font-size:.85rem;overflow-wrap:anywhere}.seats{border-collapse:collapse;width:100%;margin:8px 0;font-size:.92rem}.seats td,.seats th{border-bottom:1px solid var(--line);padding:4px 6px;text-align:left}
 .stats{display:flex;flex-wrap:wrap;gap:12px}.fl{padding-left:0;list-style:none}.f{border-left:4px solid var(--warn);padding:6px 10px;margin:6px 0;background:color-mix(in srgb,var(--line) 25%,transparent);border-radius:0 8px 8px 0;overflow-wrap:anywhere}.f.t-error,.f.t-rules,.f.t-invariant,.f.t-sync{border-color:var(--bad)}.f.t-note{border-color:var(--soft)}.ft{display:inline-block;font-size:.78rem;text-transform:uppercase;letter-spacing:.04em;color:var(--soft);margin-right:6px}
+.st{font-size:.85rem;white-space:nowrap}.st.ok{color:var(--ok)}.st.idle,.st.gap{color:var(--bad)}.st.man{color:var(--warn)}.tw{overflow-x:auto}.cov small{color:var(--soft)}
 .f img{max-width:100%;border:1px solid var(--line);border-radius:8px;margin-top:6px}.clean{color:var(--ok)}details{margin:8px 0}summary{cursor:pointer;color:var(--acc)}.story li,.tl li{margin:2px 0;overflow-wrap:anywhere}.story small{display:block;color:var(--soft);font-size:.82rem}.tl span{color:var(--soft);display:inline-block;min-width:3.5em}.tl .flag{color:var(--bad)}
 </style></head><body><main>
 <h1>${esc(title)}</h1><p class="sub">${esc(game)} · ${ok}/${total} modes clean · ${esc(when)}</p>
 <ul class="sum">${results.map((r) => `<li class="${r.pass ? "pass" : "fail"}"><a href="#m-${esc(r.mode)}"><b>${r.pass ? "✓" : "✗"}</b> ${esc(r.label)}</a></li>`).join("")}</ul>
+${coverageCard(cover)}
 ${results.map(modeCard).join("")}
 </main></body></html>`;
 }
@@ -61,7 +76,8 @@ function write(results, outDir, meta) {
   const file = path.join(outDir, "index.html");
   fs.writeFileSync(file, html(results, meta));
   fs.writeFileSync(path.join(outDir, "results.json"), JSON.stringify(results, null, 2));
+  if (meta.cover) fs.writeFileSync(path.join(outDir, "coverage.json"), JSON.stringify(meta.cover, null, 2));
   return file;
 }
 
-module.exports = { terminal, html, write };
+module.exports = { terminal, html, write, coverageCard, coverageLine: coverage.terminal };

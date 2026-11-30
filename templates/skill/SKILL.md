@@ -8,11 +8,16 @@ description: How this project's play bots work (play-bots {{VERSION}}, adapter b
 - **Run:** `npm run bots:quick` (short, fixed seeds — good for every change) · `npm run bots`
   (full campaigns, fresh seeds) · `npx play-bots run --modes <m> --seed <n>` replays a mode.
   `npx play-bots run --help` lists every option. `npx play-bots doctor` checks the setup.
-- **Report:** `bots/reports/latest/index.html` (+ `results.json`). Finding types: `error`, `stall`,
+- **Report:** `bots/reports/latest/index.html` (+ `results.json`, `coverage.json`). Its **Rules
+  coverage** matrix lists every rule in the adapter's inventory (`rules`) as checked (and how often it
+  ran), not exercised, manual or gap — a clean run only proves the rules it checked. Say so when
+  reporting a pass. `npx play-bots mutate` plants the adapter's `mutants` to prove the checks bite.
+- **Findings:** `error`, `stall`,
   `rules`, `invariant`, `consistency`, `sync` fail a run; `note` doesn't. For each finding say
   whether it is an app bug or a bot mistake, and fix the right one.
 - **Adapter:** `bots/adapters/{{GAME}}/` — `index.js` (modes, seats, session script, invariants),
-  `flows.js` (how to do each thing), `referee.js` (rules from the rulebook, not the app's code).
+  `flows.js` (how to do each thing), `referee.js` (rules from the rulebook, not the app's code;
+  every check goes through `ctx.verify(bot, ruleId, findings)` with an id from `rules`).
 - **Tags:** the bots only tap and read `data-bot="…"` attributes. Keep them when redesigning; add
   one when adding a control the bots need; extend `flows.js` when a new play path appears.
 - **Porting / extending:** follow `node_modules/play-bots/README.md` ("Porting to another game").

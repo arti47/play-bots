@@ -28,9 +28,16 @@ const FAIL_TYPES = new Set(["error", "stall", "rules", "invariant", "consistency
 
 // A page set up the way the adapter wants it: blocked routes, seeded dice, device storage,
 // and page errors collected. (Also used by drive.js, the AI player's driver.)
-async function preparePage(browser, adapter, mode, seed, extraInit, { block = true } = {}) {
+async function preparePage(browser, adapter, mode, seed, extraInit, { block = true, mutant = null } = {}) {
   const page = await browser.newPage({ viewport: adapter.viewport || { width: 390, height: 844 }, serviceWorkers: "block", reducedMotion: "reduce" });
   if (block && adapter.blockRoutes) for (const pat of adapter.blockRoutes) await page.route(pat, (rt) => rt.abort());
+  // A mutation run: serve one app file with a planted bug (the file on disk is never touched).
+  if (mutant) await page.route("**/" + mutant.file.replace(/^\.?\//, ""), async (rt) => {
+    const resp = await rt.fetch();
+    const body = await resp.text();
+    if (body.includes(mutant.find)) mutant.applied = (mutant.applied || 0) + 1;
+    await rt.fulfill({ response: resp, body: body.split(mutant.find).join(mutant.replace) });
+  });
   await page.addInitScript(seedScript(seed));
   if (extraInit) await page.addInitScript(extraInit);
   if (adapter.initScript) await page.addInitScript(adapter.initScript(mode));
@@ -62,12 +69,13 @@ function makeContext({ devices, adapter, mode, seed, opts, outDir, hub }) {
   const shared = { stats: {} };
   devices.forEach((d, i) => { d.mem = i === 0 ? shared : Object.create(shared); });
 
-  const findShared = async (view, type, message, detail, bot) => {
+  const coverage = {};   // rule id → how often its check ran (ctx.verify)
+  const findShared = async (view, type, message, detail, bot, rule) => {
     const key = type + "|" + message;
     if (seen.has(key)) { seen.get(key).count++; return; }
     let shot = null;
     if (FAIL_TYPES.has(type) && shotN < 40) { shotN++; const f = path.join(shotDir, `${mode}-${shotN}.png`); shot = (await view.screen.shot(f)) ? path.relative(outDir, f) : null; }
-    const f = { type, message, detail: detail || "", bot: bot ? `${bot.name} (${bot.style})` : "", device: devices.length > 1 ? view.device.name : "", step, count: 1, shot };
+    const f = { type, message, detail: detail || "", bot: bot ? `${bot.name} (${bot.style})` : "", device: devices.length > 1 ? view.device.name : "", step, count: 1, shot, ...(rule ? { rule } : {}) };
     seen.set(key, f); findings.push(f);
     timeline.push({ t: Date.now() - t0, step, bot: bot ? bot.name : "—", text: `⚑ ${type}: ${message}`, flag: type });
   };
@@ -83,6 +91,12 @@ function makeContext({ devices, adapter, mode, seed, opts, outDir, hub }) {
       on: (b) => (b && b.device ? view(b.device, b) : v),
       log(b, text, extra) { timeline.push({ t: Date.now() - t0, step, bot: b ? b.name : "—", dev: devices.length > 1 ? dev.name : undefined, text, ...(extra || {}) }); },
       find: (type, message, detail, b) => findShared(v, type, message, detail, b),
+      // A referee check ran for rule `ruleId` (an id in adapter.rules): count it, report what it found.
+      async verify(b, ruleId, list) {
+        coverage[ruleId] = (coverage[ruleId] || 0) + 1;
+        for (const f of list || []) await findShared(v, f.type || "rules", f.message, f.detail, b, ruleId);
+        return !(list && list.length);
+      },
       // One bot action: run it on that bot's device, catch throws, then run the after-action checks.
       async act(b, label, fn) {
         if (b && b.device && b.device !== dev) return view(b.device, b).act(b, label, fn);
@@ -128,10 +142,10 @@ function makeContext({ devices, adapter, mode, seed, opts, outDir, hub }) {
     return v;
   }
   const ctx = view(devices[0]);
-  return { ctx, findings, timeline, t0, stepCount: () => step };
+  return { ctx, findings, timeline, t0, stepCount: () => step, coverage };
 }
 
-async function runMode({ adapter, mode, seed, opts, baseUrl, browser, outDir, root = process.cwd() }) {
+async function runMode({ adapter, mode, seed, opts, baseUrl, browser, outDir, root = process.cwd(), mutant = null }) {
   const net = adapter.network ? adapter.network(mode) : null;
   let hub = null;
   // rulesFile is relative to the project root; a backend other than Firebase brings its own stand-in (net.backend).
@@ -139,11 +153,11 @@ async function runMode({ adapter, mode, seed, opts, baseUrl, browser, outDir, ro
   const names = net ? net.devices : ["device"];
   const devices = [];
   for (let i = 0; i < names.length; i++) {
-    const { page, pageErrors } = await preparePage(browser, adapter, mode, (seed + i * 1013) >>> 0, null, { block: !net });
+    const { page, pageErrors } = await preparePage(browser, adapter, mode, (seed + i * 1013) >>> 0, null, { block: !net, mutant });
     if (hub) await fakefire.install(page, hub, { sdk: net.sdk });
     devices.push({ name: names[i], page, pageErrors });
   }
-  const { ctx, findings, timeline, t0, stepCount } = makeContext({ devices, adapter, mode, seed, opts, outDir, hub });
+  const { ctx, findings, timeline, t0, stepCount, coverage } = makeContext({ devices, adapter, mode, seed, opts, outDir, hub });
   const { bots } = ctx;
 
   let crashed = null;
@@ -171,19 +185,19 @@ async function runMode({ adapter, mode, seed, opts, baseUrl, browser, outDir, ro
     devices: devices.length > 1 ? devices.map((d) => d.name) : null,
     sync: hub ? { ...hub.stats, byPath: hub.byPath, latency: opts.latency || net.latency || [30, 90] } : null,
     bots: bots.map((b) => ({ name: b.name, role: b.role, style: b.style, hero: b.mem.heroName || "", made: b.mem.madeBy || "", device: devices.length > 1 ? b.device.name : "" })),
-    findings, fails: fails.length, pass: !fails.length && !crashed, ms: Date.now() - t0, steps: stepCount(), timeline, story, stats: ctx.mem.stats || {},
+    findings, fails: fails.length, pass: !fails.length && !crashed, ms: Date.now() - t0, steps: stepCount(), timeline, story, stats: ctx.mem.stats || {}, coverage,
   };
 }
 
 // Run several modes (one fresh set of pages each, up to `parallel` at once) and return results in mode order.
-async function runAll({ adapter, modes, seedFor, opts, baseUrl, outDir, onMode, parallel = 1, root }) {
+async function runAll({ adapter, modes, seedFor, opts, baseUrl, outDir, onMode, parallel = 1, root, mutant = null }) {
   const browser = await launch();
   const results = new Array(modes.length);
   let next = 0;
   const worker = async () => {
     while (next < modes.length) {
       const i = next++;
-      const res = await runMode({ adapter, mode: modes[i], seed: seedFor(modes[i]), opts, baseUrl, browser, outDir, root });
+      const res = await runMode({ adapter, mode: modes[i], seed: seedFor(modes[i]), opts, baseUrl, browser, outDir, root, mutant });
       results[i] = res;
       if (onMode) onMode(res);
     }

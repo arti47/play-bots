@@ -111,6 +111,23 @@ gate CI.
 
 A `note` is worth a look but doesn't fail the run.
 
+## Rules coverage and mutants
+
+A bot run is only as good as its referee, and a referee only checks what its author wrote. So the
+adapter lists **every rule the rulebook defines** in `rules` (the rules inventory: id, what the
+book says, a citation, and a status — `checked`, `manual` with a reason, or `gap` with a reason),
+and every referee check reports through `ctx.verify(bot, ruleId, findings)`.
+
+The report then opens with a **Rules coverage** matrix: which rules were checked and how often,
+which are checked but were **not exercised** (no bot did the thing, so the run proves nothing about
+them), which are manual, and which are gaps. A pass reads "covers 41 of 63 rules", never just
+"clean". `play-bots run --strict-coverage` fails a run whose checked rules didn't all run.
+
+To prove the checks catch bugs, add **mutants** — `{ id, rule, file, find, replace, modes? }` — and
+run `npx play-bots mutate`. Each one is planted in the file as it is served (your files are never
+changed); the referee must catch it. A **missed** mutant is a weak check; a **stale** one no longer
+matches the code.
+
 ## A phone each
 
 For apps on the Firebase Realtime Database (v8 / compat or v9+ modular SDK), an adapter can give a mode a device

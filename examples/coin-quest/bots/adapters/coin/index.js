@@ -14,7 +14,7 @@ async function roll(ctx, bot) {
   if (!(await ctx.need(bot, "roll-go", null, "Roll:"))) return;
   const res = await ctx.screen.read("roll-result");
   if (!res) return ctx.find("stall", "Pressed Roll but no result appeared", "", bot);
-  for (const f of referee(res)) await ctx.find(f.type, f.message, f.detail, bot);
+  await ctx.verify(bot, "roll-under", referee(res));   // counts toward rules coverage
 }
 
 module.exports = {
@@ -32,6 +32,16 @@ module.exports = {
   // The modular mode imports the v9+ SDK (firebase-app.js, …): fakefire serves an ES module per file.
   initScript: (m) => (m.endsWith("-modular") ? `(() => { try { localStorage.setItem("coin.sdk", "modular"); } catch (_) {} })();` : ""),
   screenMap: {},
+  // The rules inventory: every rule the game's book defines, and whether the referee checks it.
+  rules: [
+    { id: "roll-under", rule: "Roll a d20: at or under the skill (10) succeeds", cite: "Coin Quest rules §1", status: "checked" },
+    { id: "d20-range", rule: "A d20 shows 1–20", cite: "§1", status: "checked" },
+    { id: "coin-flavour", rule: "Describe what the coin does", cite: "§2", status: "manual", why: "Narration — no number to check" },
+  ],
+  // Planted bugs: each must be caught by a referee check (npx play-bots mutate).
+  mutants: [
+    { id: "roll-over", rule: "roll-under", file: "index.html", find: "ok = roll <= level", replace: "ok = roll > level", modes: ["solo"] },
+  ],
   styleHints: {},
 
   async setup(ctx) {},
@@ -54,7 +64,9 @@ module.exports = {
 
   async invariants(ctx) {
     const r = await ctx.screen.read("roll-result");
-    return r && (num(r.roll) < 1 || num(r.roll) > 20) ? [{ message: `A d20 showed ${r.roll}` }] : [];
+    if (!r) return [];
+    await ctx.verify(null, "d20-range", num(r.roll) < 1 || num(r.roll) > 20 ? [{ type: "invariant", message: `A d20 showed ${r.roll}` }] : []);
+    return [];
   },
 
   drive: {

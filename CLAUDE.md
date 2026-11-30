@@ -127,7 +127,9 @@ were first built), then when the bots were lifted into this repo.
 | `core/screen.js` | `Screen`: tap / type / check / choose / read / all / has / count / waitFor / closeDialogs / toasts / shot through the screen map. |
 | `core/styles.js` | The four play styles: intent weights, push chance, rest threshold, chaos rate. |
 | `core/rng.js` | The bots' own seeded randomness (kept apart from the app's dice). |
-| `core/report.js` | HTML report + terminal summary + `results.json`. |
+| `core/report.js` | HTML report + terminal summary + `results.json` (+ `coverage.json` and the rules matrix). |
+| `core/coverage.js` | Rules coverage (§6.1): validate the inventory, summarise `ctx.verify` hits into exercised / not exercised / manual / gap. |
+| `lib/mutate.js` | `play-bots mutate` (§6.1): plant each adapter mutant in the served file, play, report caught / missed / stale. |
 | `core/fakefire/tree.js` | Firebase data model, shared by server and browser (§8). |
 | `core/fakefire/rules.js` | Evaluates a `database.rules.json` (§8). |
 | `core/fakefire/hub.js` | The stand-in server: SSE + POST, per-device in-order delivery, network delay, denials log, `idle()`. |
@@ -186,6 +188,8 @@ Several adapters in one project → `--game <name>` (or `BOTS_GAME` for drive).
 | `finish(ctx)`, `story(ctx)` | | After the run; `story` → `[{ kind, text, mech? }]` for the report. |
 | `invariants(ctx)` | | `[{ type?, message, detail? }]`, run after **every** action on the acting device. |
 | `drive` | | Driver hooks (§7). |
+| `rules` | | The **rules inventory** (§6.1): `[{ id, rule, cite?, status: "checked" \| "manual" \| "gap", why? }]`, one entry per rule the rulebook defines. Without it the report says coverage is unknown. |
+| `mutants` | | Planted bugs for `play-bots mutate` (§6.1): `[{ id, rule, file, find, replace, modes? }]`. |
 
 **Tags in the app:** `data-bot="name"` on every control a player uses and every number a referee
 needs; readings as `data-bot-*` attributes on the same element (`Screen.read` returns them
@@ -202,6 +206,9 @@ hub denials, invariants and the write-storm check.
 - `ctx.need(bot, name, opts, why)` taps a control the game needs; if it's missing or disabled, that's a stall.
 - `ctx.find(type, message, detail, bot)` reports a finding. Findings are de-duplicated by
   `type|message`, counted, and get a screenshot (up to 40 per mode).
+- `ctx.verify(bot, ruleId, findings)` reports a **referee check** for one inventory rule: it counts
+  that the check ran (rules coverage) and reports its findings (`type` defaults to `rules`), tagged
+  with the rule id. Returns true when there were none. Use it for every rules check.
 - `ctx.log(bot, text)`
 - `ctx.screen.*`, `ctx.page`
 
@@ -242,8 +249,31 @@ hub denials, invariants and the write-storm check.
 | `--out dir` | Where the report goes. |
 | `--quiet` | Less output. |
 | `--root dir` | The project folder. |
+| `--strict-coverage` | Also fails when a `checked` rule's check never ran, a `ctx.verify` id is missing from the inventory, the inventory is invalid, or there is none. |
 
-Exit codes: 0 when everything is clean, 1 when a mode failed, 2 on bad input or a crash.
+Exit codes: 0 when everything is clean, 1 when a mode failed (or coverage, with `--strict-coverage`), 2 on bad input or a crash.
+
+### 6.1 Rules coverage and mutants (since 1.2.0)
+
+**Why:** a referee only checks what its author wrote, and only for the actions the bots take. A
+clean run used to look like "the rules are right" when it meant "the checks that exist found
+nothing". Coverage makes the difference visible; mutants prove the checks bite.
+
+- **The inventory is written from the rulebook**, not from the referee: one entry per number,
+  table and procedure, with a citation. `checked` = a `ctx.verify` check exists for it; `manual` =
+  can't be checked automatically (GM judgement, flavour) — say why; `gap` = not checked yet — say why.
+  `core/coverage.js` validates it (unique ids, a `rule`, a known status, a `why` for manual/gap).
+- **A run counts** `ctx.verify` calls per rule id (`result.coverage`). The summary sorts the
+  inventory into: checked and exercised (ran ≥ 1×), **checked but not exercised** (no bot did the
+  thing — not proof of anything), manual, gaps; plus verify ids missing from the inventory.
+  Terminal line, an HTML matrix at the top of the report, `coverage.json`.
+- **Mutants** (`play-bots mutate`, `lib/mutate.js`): for each, the runner routes `file` (as the
+  browser requests it) and serves it with `find` replaced by `replace` — the file on disk is never
+  touched. Played on the mutant's `modes` (default `quickModes`) with quick opts and fixed seeds.
+  **caught** = a `rules` / `invariant` / `consistency` finding (best: one tagged with the mutant's
+  rule); **missed** = none (a weak or unreached check); **stale** = `find` not in the file any more.
+  Report `bots/reports/mutants/`; exit 1 on any missed or stale.
+- `play-bots doctor` shows the inventory counts and mutants, or warns that there are none.
 
 ---
 
@@ -420,7 +450,7 @@ code (step 2 below). Work in progress goes on a branch, not `main`.
 
 ## 11. Self-test (`npm test` → `test/run.js`)
 
-`npm install` first; it needs a Chromium (§4 `env.js`). There are 37 checks:
+`npm install` first; it needs a Chromium (§4 `env.js`). There are 47 checks:
 - **Data model:** empty objects dropped, arrays, sparse keys, SDK validation throws, null prunes.
 - **Rules:** own entry yes, others' no, GM-only node, no auth means no read.
 - **Write order:** an early write is held, then applied in order; a held write's promise waits; a read waits for earlier writes.
@@ -429,6 +459,10 @@ code (step 2 below). Work in progress goes on a branch, not `main`.
 - **The demo game:** coin-quest plays clean in `solo`, `p2-tabs` and `p2-tabs-modular`.
 - **Planted bugs caught:** a wrong referee becomes a `rules` finding; a write the rules refuse
   becomes a `sync` finding (compat and modular).
+- **Rules coverage:** inventory validation, the exercised / not exercised / manual / gap sort with
+  unknown ids, the no-inventory message, the demo's counts, the report matrix, `--strict-coverage`.
+- **Mutants:** a planted bug is caught by its rule's check, an unnoticeable change is missed, a
+  vanished `find` is stale, and the file on disk is unchanged.
 - **init:** the pin, the scripts, the starter adapter, the agent, the skill and `.gitignore`;
   `--update` leaves the adapter alone; the starter adapter plays an app straight away.
 - **Driver:** `new`, `do` plus an adapter verb, state carried between calls.
@@ -442,7 +476,7 @@ A new behaviour gets a check here. A contract change also gets a check in coin-q
 | Project | Adapter | Pin | Notes |
 |---|---|---|---|
 | `arti47/dragonbane-player` | `bots/adapters/dragonbane/` (`index.js`, `flows.js`, `referee.js`, `tabs.js`, `drive.js`) | `main`, **automatic** (since 2026-11-28; was `v1.0.0`): `play-bots latest` (its `pretest` / `prebots` / `prebots:quick`) installs the newest `main` before every `npm test` / bot run, so **a push to `main` here reaches it at once** | 13 modes (`solo`; `p2–p4-gm`, `p2–p4-co`; the same six with `-tabs`). Quick set = 7 one-device modes + `p3-gm-tabs`, run inside its `npm test`. Its tests also require `play-bots/core/fakefire/*` (fakefire spec) and `play-bots/lib/run` (bots spec), and its `tests/serve.js` routes the hub. |
-| `arti47/dune-player` (Imperium Player) | `bots/adapters/imperium/` (`index.js`, `flows.js`, `referee.js`; `bots/package.json` = CommonJS, the app is ESM) | `v1.1.0` tag | 7 modes (`solo`; `p2-gm`, `p3-gm`, `p2-co`, `p3-co`; `p2-gm-tabs`, `p3-co-tabs`). Quick set = all 7. Uses the **modular** SDK (Firebase v10). The app has a real *This device only* setting the one-device modes switch on. |
+| `arti47/dune-player` (Imperium Player) | `bots/adapters/imperium/` (`index.js`, `flows.js`, `referee.js`; `bots/package.json` = CommonJS, the app is ESM) | `v1.1.0` tag (moves to `v1.2.0`) | 7 modes (`solo`; `p2-gm`, `p3-gm`, `p2-co`, `p3-co`; `p2-gm-tabs`, `p3-co-tabs`). Quick set = all 7. Uses the **modular** SDK (Firebase v10). The app has a real *This device only* setting the one-device modes switch on. |
 
 Add a row when a project starts using play-bots. Before a major release, check every row.
 
