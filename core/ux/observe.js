@@ -56,7 +56,7 @@ module.exports = `
           field: /^(INPUT|SELECT|TEXTAREA)$/.test(e.tagName), inline: s.display === "inline" && !!(e.parentElement && (e.parentElement.innerText || "").trim().length > (lab.length + 3)), cut: !/^(INPUT|SELECT|TEXTAREA)$/.test(e.tagName) && (e.scrollWidth > e.clientWidth + 2 || e.scrollHeight > e.clientHeight + 4) && s.overflow !== 'visible', contrast: +contrast(fg, filled ? bg : under).toFixed(2), onScreen: r.bottom > 0 && r.top < H && r.right > 0 && r.left < W, covered: coveredBy(e, r) };
       });
       // The current tab / mode (aria-current, aria-selected) shows where you are; it is not a next step.
-      const acts = controls.filter((c) => !c.nav && !c.current && !c.disabled && !c.help && !c.field && c.label);
+      const acts = controls.filter((c) => !c.nav && !c.current && !c.inline && !c.disabled && !c.help && !c.field && c.label);
       const sorted = [...acts].sort((a, b) => b.prom - a.prom);
       const best = sorted[0];
       const primary = best && (!sorted[1] || best.prom >= sorted[1].prom * 1.25) ? best : null;

@@ -50,7 +50,7 @@ function checkScreen(snap, persona, ux = {}, ctx = {}) {
   const out = [];
   const add = (kind, detail, extra) => out.push({ kind, sev: sevOf(kind), message: KINDS[kind] ? KINDS[kind][1] : kind, detail: detail || "", screen: snap.signature, ...(extra || {}) });
   const C = persona.checks || {};
-  const acts = snap.controls.filter((c) => !c.nav && !c.current && !c.disabled && !c.help && !c.field && c.label && c.onScreen !== false);
+  const acts = snap.controls.filter((c) => !c.nav && !c.current && !c.inline && !c.disabled && !c.help && !c.field && c.label && c.onScreen !== false);
   const forward = acts.filter((c) => !c.close);
   const endOk = (ux.ends || []).some((re) => new RegExp(re, "i").test(snap.signature));
   const navLeft = snap.controls.some((c) => c.nav && !c.disabled);
