@@ -17,6 +17,9 @@ module.exports = `
   const lum = (c) => { const p = parse(c); if (!p) return null; const [r, g, b] = p.slice(0, 3).map((v) => { v = v / 255; return v <= 0.03928 ? v / 12.92 : Math.pow((v + 0.055) / 1.055, 2.4); }); return 0.2126 * r + 0.7152 * g + 0.0722 * b; };
   const alpha = (c) => { const p = parse(c); return p ? p[3] : (/transparent/.test(String(c)) ? 0 : 1); };
   const bgOf = (e) => { for (let n = e; n && n.nodeType === 1; n = n.parentElement) { const c = getComputedStyle(n).backgroundColor; if (alpha(c) > 0.5) return c; } return "rgb(255,255,255)"; };
+  // A control's fill: the first colour of its background gradient (painted over the colour), else its background colour (many apps
+  // paint their main button with a gradient and leave background-color transparent).
+  const fillOf = (s) => { const c = s.backgroundColor; const g = s.backgroundImage || ""; if (/gradient/.test(g)) { const m = g.match(/(rgba?\\([^)]*\\)|color\\(srgb[^)]*\\))/); if (m) return m[1]; } return c; };
   const contrast = (a, b) => { const x = lum(a), y = lum(b); if (x == null || y == null) return 21; return (Math.max(x, y) + 0.05) / (Math.min(x, y) + 0.05); };
   const sat = (c) => { const p = parse(c); if (!p) return 0; const [r, g, b] = p; const mx = Math.max(r, g, b), mn = Math.min(r, g, b); return mx ? (mx - mn) / mx : 0; };
   const label = (e) => (e.getAttribute("aria-label") || e.innerText || e.value || e.title || "").replace(/\\s+/g, " ").trim();
@@ -41,7 +44,7 @@ module.exports = `
       const els = [...(top || document).querySelectorAll(CTRL)].filter((e) => vis(e) && !(e.tagName === "INPUT" && e.type === "hidden"));
       const controls = els.map((e, i) => {
         const r = e.getBoundingClientRect(), s = getComputedStyle(e);
-        const bg = s.backgroundColor, fg = s.color, under = bgOf(e.parentElement || e);
+        const bg = fillOf(s), fg = s.color, under = bgOf(e.parentElement || e);
         const filled = alpha(bg) > 0.5 && contrast(bg, under) > 1.4;
         const area = Math.max(0, Math.min(r.width, W)) * Math.max(0, Math.min(r.height, H));
         const fs = parseFloat(s.fontSize) || 14, fw = parseInt(s.fontWeight, 10) || 400;
@@ -50,7 +53,7 @@ module.exports = `
         const lab = label(e);
         return { i, label: lab.slice(0, 80), tag: e.tagName.toLowerCase(), cls: String(e.className && e.className.baseVal != null ? e.className.baseVal : e.className || "").trim().split(/\\s+/).slice(0, 2).join("."), role: e.getAttribute("role") || "", x: Math.round(r.left), y: Math.round(r.top), w: Math.round(r.width), h: Math.round(r.height),
           disabled: !!e.disabled || e.getAttribute("aria-disabled") === "true", filled, prom: Math.round(prom), nav: inNav(e), current: e.getAttribute("aria-current") != null && e.getAttribute("aria-current") !== "false" || e.getAttribute("aria-selected") === "true", help: isHelp(e), close: CLOSE.test(lab) || /close|dismiss/i.test(e.getAttribute("aria-label") || ""),
-          field: /^(INPUT|SELECT|TEXTAREA)$/.test(e.tagName), cut: !/^(INPUT|SELECT|TEXTAREA)$/.test(e.tagName) && (e.scrollWidth > e.clientWidth + 2 || e.scrollHeight > e.clientHeight + 4) && s.overflow !== 'visible', contrast: +contrast(fg, filled ? bg : under).toFixed(2), onScreen: r.bottom > 0 && r.top < H && r.right > 0 && r.left < W, covered: coveredBy(e, r) };
+          field: /^(INPUT|SELECT|TEXTAREA)$/.test(e.tagName), inline: s.display === "inline" && !!(e.parentElement && (e.parentElement.innerText || "").trim().length > (lab.length + 3)), cut: !/^(INPUT|SELECT|TEXTAREA)$/.test(e.tagName) && (e.scrollWidth > e.clientWidth + 2 || e.scrollHeight > e.clientHeight + 4) && s.overflow !== 'visible', contrast: +contrast(fg, filled ? bg : under).toFixed(2), onScreen: r.bottom > 0 && r.top < H && r.right > 0 && r.left < W, covered: coveredBy(e, r) };
       });
       // The current tab / mode (aria-current, aria-selected) shows where you are; it is not a next step.
       const acts = controls.filter((c) => !c.nav && !c.current && !c.disabled && !c.help && !c.field && c.label);
@@ -59,7 +62,7 @@ module.exports = `
       const primary = best && (!sorted[1] || best.prom >= sorted[1].prom * 1.25) ? best : null;
       // Big non-control things that catch the eye (pictures, big numbers, bold words) — for the attention check.
       // Headings are left out: a big title saying where you are is not a distraction.
-      const eye = [...scope.querySelectorAll("img, svg, canvas, [class*=result], strong, b")].filter((e) => !e.closest("h1,h2,h3,button,a,[role=button]")).filter(vis).map((e) => { const r = e.getBoundingClientRect(); const fs = parseFloat(getComputedStyle(e).fontSize) || 14; return { what: e.tagName.toLowerCase(), text: (e.textContent || "").trim().slice(0, 40), prom: Math.round(Math.sqrt(Math.min(r.width, W) * Math.min(r.height, H)) * (fs / 14)), y: Math.round(r.top) }; }).sort((a, b) => b.prom - a.prom).slice(0, 3);
+      const eye = [...scope.querySelectorAll("img, svg, canvas, [class*=result], strong, b")].filter((e) => !e.closest("h1,h2,h3,button,a,[role=button]")).filter(vis).map((e) => { const r = e.getBoundingClientRect(); const fs = parseFloat(getComputedStyle(e).fontSize) || 14; return { what: e.tagName.toLowerCase(), res: !!(cfg.result && e.closest(cfg.result)), text: (e.textContent || "").trim().slice(0, 40), prom: Math.round(Math.sqrt(Math.min(r.width, W) * Math.min(r.height, H)) * (fs / 14)), y: Math.round(r.top) }; }).sort((a, b) => b.prom - a.prom).slice(0, 3);
       const text = (scope.innerText || "").replace(/\\s+/g, " ").trim();
       // Reading level from prose only (paragraphs and list items of 6+ words, not control labels or lists of names).
       const prose = [...scope.querySelectorAll("p, li, dd, blockquote")].filter((e) => vis(e) && !e.closest(CTRL) && words(e.innerText || "").length >= 6).map((e) => (e.innerText || "").replace(/\\s+/g, " ").trim()).join(" ");

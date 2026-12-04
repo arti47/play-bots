@@ -2,6 +2,11 @@
 
 ## Unreleased (on `main`)
 
+- A button filled with a gradient (background-image) counts as filled — main buttons painted that way were read as plain, so screens wrongly showed "no clear next step".
+- The attention check no longer flags a result (the adapter's `ux.result`) for catching the eye — showing it is the point.
+- A game word counts as explained when it sits inside an explained element ("+D6" in a tap-to-explain tag), not only when it is the whole text. Tappable words inside a sentence are exempt from the tap-target size (as WCAG 2.5.8 exempts inline targets).
+- The screen-reader order check reads only the open dialog (the page behind it is hidden by `aria-modal`).
+
 ## 1.3.0 — 2026-12-04
 
 - **UX bots** (`play-bots ux`): is the app easy to use? Personas (21: newbie, non-RPG player, RPG

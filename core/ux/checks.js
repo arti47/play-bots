@@ -66,11 +66,15 @@ function checkScreen(snap, persona, ux = {}, ctx = {}) {
   if (C.jargon && ux.jargon && ux.jargon.length) {
     const text = " " + snap.text.toLowerCase() + " ";
     const explained = new Set(snap.explained || []);
-    const hits = ux.jargon.filter((j) => { const w = (j.word || j).toLowerCase(); return !explained.has(w) && new RegExp("[^a-z]" + esc(w) + "[^a-z]", "i").test(text); });
+    // Explained = the word sits inside something the screen explains (a tap-to-explain word, "+D6" included).
+    const tok = (w) => new RegExp("(^|[^a-z])" + esc(w) + "([^a-z]|$)", "i");
+    const isExplained = (w) => [...explained].some((t) => tok(w).test(t));
+    const hits = ux.jargon.filter((j) => { const w = (j.word || j).toLowerCase(); return !isExplained(w) && tok(w).test(text); });
     if (hits.length) add("jargon", hits.slice(0, 8).map((j) => (j.word || j) + (j.plain ? ` (say: "${j.plain}")` : "")).join(" · "));
   }
   if (snap.grade && snap.grade > (C.readingGrade || 8) + 2) add("reading-level", `Reading grade ≈ ${snap.grade} (this persona: ≤ ${C.readingGrade || 8})`);
-  const small = acts.filter((c) => c.onScreen !== false && (c.w < (C.minTarget || 44) - 8 || c.h < (C.minTarget || 44) - 12));
+  // Inline links/buttons inside a sentence are exempt (as in WCAG 2.5.8): a tappable word can't be finger-sized.
+  const small = acts.filter((c) => c.onScreen !== false && !c.inline && (c.w < (C.minTarget || 44) - 8 || c.h < (C.minTarget || 44) - 12));
   if (small.length) add("small-target", small.slice(0, 6).map((c) => `${c.label} (${c.w}×${c.h})`).join(" · "));
   const prim = snap.primary != null ? snap.controls[snap.primary] : null;
   if (prim && prim.covered) add("blocked", `"${prim.label}" is under "${prim.covered}"`);
@@ -79,7 +83,8 @@ function checkScreen(snap, persona, ux = {}, ctx = {}) {
     const cy = prim.y + prim.h / 2, lim = snap.H * (C.thumb === "strict" ? 0.5 : 0.35);
     if (cy < lim) add("out-of-thumb", `"${prim.label}" sits at ${Math.round(cy / snap.H * 100)}% from the top`);
   }
-  if (prim && snap.eye && snap.eye[0] && snap.eye[0].prom > prim.prom * 1.6 && !(ux.eyeOk || []).some((re) => new RegExp(re, "i").test(snap.eye[0].text))) add("attention", `"${snap.eye[0].text || snap.eye[0].what}" is ${Math.round(snap.eye[0].prom / prim.prom * 10) / 10}× more eye-catching than "${prim.label}"`);
+  // A result catching the eye is the point of showing it; only something else competing counts.
+  if (prim && snap.eye && snap.eye[0] && !snap.eye[0].res && snap.eye[0].prom > prim.prom * 1.6 && !(ux.eyeOk || []).some((re) => new RegExp(re, "i").test(snap.eye[0].text))) add("attention", `"${snap.eye[0].text || snap.eye[0].what}" is ${Math.round(snap.eye[0].prom / prim.prom * 10) / 10}× more eye-catching than "${prim.label}"`);
   if (snap.lowContrast && snap.lowContrast.length) add("low-contrast", snap.lowContrast.slice(0, 4).map((t) => `"${t.text}" ${t.c}:1`).join(" · "));
   const cut = acts.filter((c) => c.cut);
   if (cut.length) add("cut-off", cut.slice(0, 5).map((c) => c.label).join(" · "));

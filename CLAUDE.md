@@ -330,7 +330,7 @@ All optional. `tasks` is the only thing needed to run.
 `blocked` (fail): the primary action, or the control a task taps, has something else on top of
 its centre (a tour bubble, a docked card, a toast). Large text = the root font size (rem layouts
 grow, px text doesn't). Reading level counts prose only (paragraphs of 6+ words, 30+ words in all).
-A screen whose heading or dialog title is a question is exempt from `no-primary`. The current tab/mode (`aria-current`, `aria-selected`) is never the primary. A control a task needs that is missing or covered within two taps of the persona's own disturbance (reload, back, rotate) is `lost-place` (warn), not `stall`. Before each tap the persona pauses `pauseMs` (default 350; impatient 120, chaos 100) — a bot otherwise taps faster than any person, and apps rightly ignore some instant taps (ghost-tap guards). The header / nav is not a cover (content scrolls under it).
+A screen whose heading or dialog title is a question is exempt from `no-primary`. A gradient-filled button counts as filled. A result (`ux.result`) may catch the eye. A game word inside an explained element counts as explained ("+D6"). Tappable words inside a sentence are exempt from the target size (WCAG 2.5.8). The screen-reader order check reads only the open dialog. The current tab/mode (`aria-current`, `aria-selected`) is never the primary. A control a task needs that is missing or covered within two taps of the persona's own disturbance (reload, back, rotate) is `lost-place` (warn), not `stall`. Before each tap the persona pauses `pauseMs` (default 350; impatient 120, chaos 100) — a bot otherwise taps faster than any person, and apps rightly ignore some instant taps (ghost-tap guards). The header / nav is not a cover (content scrolls under it).
 
 Personas scale budgets (`tapsFactor`, `secondsFactor`) and strictness (reading grade, max choices,
 thumb reach, target size, jargon). Rage taps count only taps that changed nothing. Headings are not
@@ -512,7 +512,7 @@ code (step 2 below). Work in progress goes on a branch, not `main`.
 
 ## 11. Self-test (`npm test` → `test/run.js`)
 
-`npm install` first; it needs a Chromium (§4 `env.js`). There are 61 checks:
+`npm install` first; it needs a Chromium (§4 `env.js`). There are 63 checks:
 - **Data model:** empty objects dropped, arrays, sparse keys, SDK validation throws, null prunes.
 - **Rules:** own entry yes, others' no, GM-only node, no auth means no read.
 - **Write order:** an early write is held, then applied in order; a held write's promise waits; a read waits for earlier writes.
