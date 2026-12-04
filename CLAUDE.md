@@ -292,17 +292,24 @@ sees, game-neutrally, so every consumer gets the same checks.
 All optional. `tasks` is the only thing needed to run.
 - `tasks: [{ id, goal, budget: { taps, seconds }, run: async (u) => … }]` — by **visible label**
   (`u.tap("Roll", { result: true })` marks the next screen as "after a result"), `u.type`,
-  `u.choose`, `u.expect(textOrCss, why)` (no-feedback if it never appears), `u.look`, `u.wait`,
+  `u.choose`, `u.sees(label)` (branch on what is on screen), `u.expect(textOrCss, why)` (no-feedback if it never appears), `u.look`, `u.wait`,
   `u.eval`, `u.note`. A control that can't be found = `stall` (fail).
 - Screen config (CSS): `nav`, `help`, `explained` (words the screen explains), `result`, `dialog`,
   `screen`; `route` (a page-function string naming the screen; else `drive.route`).
 - `jargon: [{ word, plain }]`, `ends: [regex]` (screens allowed to be dead ends), `eyeOk: [regex]`,
   `accept: [{ kind, screen? }]` (accepted findings), `storageBudget`, `slowMs`.
+- `firstLaunch: true` — the adapter's own `initScript` (which usually skips the app's first-run
+  screens for the play bots) is **not** applied: every UX task starts as a first launch.
 - `level(personaLevel)` → init script mapping "new" / "some" / "veteran" to the app's help level;
   `initScript`; `variants: { a: script, b: script }` for A/B.
 - `undo: [{ id, what, mistake: async (u), undo: [labels] }]`; `update: { sw, prompt }`;
   `screens: [names]` (unvisited ones are noted); `quiz: [{ q, answer: pageFnSource }]`;
   `strangerGoals: [text]`.
+
+`blocked` (fail): the primary action, or the control a task taps, has something else on top of
+its centre (a tour bubble, a docked card, a toast). Large text = the root font size (rem layouts
+grow, px text doesn't). Reading level counts prose only (paragraphs of 6+ words, 30+ words in all).
+A screen whose heading or dialog title is a question is exempt from `no-primary`. The current tab/mode (`aria-current`, `aria-selected`) is never the primary. A control a task needs that is missing right after the persona's own disturbance (reload, back, rotate) is `lost-place` (warn), not `stall`.
 
 Personas scale budgets (`tapsFactor`, `secondsFactor`) and strictness (reading grade, max choices,
 thumb reach, target size, jargon). Rage taps count only taps that changed nothing. Headings are not
@@ -484,7 +491,7 @@ code (step 2 below). Work in progress goes on a branch, not `main`.
 
 ## 11. Self-test (`npm test` → `test/run.js`)
 
-`npm install` first; it needs a Chromium (§4 `env.js`). There are 56 checks:
+`npm install` first; it needs a Chromium (§4 `env.js`). There are 61 checks:
 - **Data model:** empty objects dropped, arrays, sparse keys, SDK validation throws, null prunes.
 - **Rules:** own entry yes, others' no, GM-only node, no auth means no read.
 - **Write order:** an early write is held, then applied in order; a held write's promise waits; a read waits for earlier writes.
@@ -498,7 +505,8 @@ code (step 2 below). Work in progress goes on a branch, not `main`.
 - **Mutants:** a planted bug is caught by its rule's check, an unnoticeable change is missed, a
   vanished `find` is stale, and the file on disk is unchanged.
 - **UX bots:** a result dialog with only ✕ is a dead end + dialog-no-forward; with a Continue
-  button it passes; jargon; choice overload; ease; persona sets; the demo's tasks pass for a newbie
+  button it passes; a main action under a bubble is blocked; jargon; choice overload; a question's
+  answers aren't "no primary"; closed `<details>` contents are off screen; `color-mix()` colours; ease; persona sets; the demo's tasks pass for a newbie
   and at 200% text and the report is written.
 - **init:** the pin, the scripts (incl. `bots:ux`), the starter adapter, both agents, the skill and `.gitignore`;
   `--update` leaves the adapter alone; the starter adapter plays an app straight away.

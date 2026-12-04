@@ -9,17 +9,23 @@
 module.exports = `
 (() => {
   if (window.__ux) return;
-  const vis = (e) => { if (!e || !e.getClientRects().length || e.closest("[hidden],[aria-hidden=true]")) return false; const s = getComputedStyle(e); return s.visibility !== "hidden" && s.opacity !== "0"; };
-  const lum = (c) => { const m = String(c).match(/[\\d.]+/g); if (!m) return 1; const [r, g, b] = m.slice(0, 3).map((v) => { v = +v / 255; return v <= 0.03928 ? v / 12.92 : Math.pow((v + 0.055) / 1.055, 2.4); }); return 0.2126 * r + 0.7152 * g + 0.0722 * b; };
-  const alpha = (c) => { const m = String(c).match(/rgba?\\(([^)]+)\\)/); if (!m) return 1; const p = m[1].split(",").map((x) => +x); return p.length > 3 ? p[3] : 1; };
+  // Visible to a person: laid out, not hidden, and not inside a closed <details> (whose contents keep their boxes in Chrome).
+  const vis = (e) => { if (!e || !e.getClientRects().length || e.closest("[hidden],[aria-hidden=true]")) return false; if (e.checkVisibility && !e.checkVisibility({ visibilityProperty: true, opacityProperty: true })) return false; const s = getComputedStyle(e); return s.visibility !== "hidden" && s.opacity !== "0"; };
+  // Colours as [r,g,b,a] (0–255, alpha 0–1): rgb()/rgba() and color(srgb …) (what color-mix() computes to). Unknown → null.
+  const parse = (c) => { c = String(c || ""); let m = c.match(/^rgba?\\(([^)]+)\\)/); if (m) { const p = m[1].split(/[\\s,/]+/).filter(Boolean).map(Number); return [p[0], p[1], p[2], p.length > 3 ? p[3] : 1]; }
+    m = c.match(/^color\\(srgb\\s+([^)]+)\\)/); if (m) { const p = m[1].split(/[\\s/]+/).filter(Boolean).map(Number); return [p[0] * 255, p[1] * 255, p[2] * 255, p.length > 3 ? p[3] : 1]; } return null; };
+  const lum = (c) => { const p = parse(c); if (!p) return null; const [r, g, b] = p.slice(0, 3).map((v) => { v = v / 255; return v <= 0.03928 ? v / 12.92 : Math.pow((v + 0.055) / 1.055, 2.4); }); return 0.2126 * r + 0.7152 * g + 0.0722 * b; };
+  const alpha = (c) => { const p = parse(c); return p ? p[3] : (/transparent/.test(String(c)) ? 0 : 1); };
   const bgOf = (e) => { for (let n = e; n && n.nodeType === 1; n = n.parentElement) { const c = getComputedStyle(n).backgroundColor; if (alpha(c) > 0.5) return c; } return "rgb(255,255,255)"; };
-  const contrast = (a, b) => { const x = lum(a), y = lum(b); return (Math.max(x, y) + 0.05) / (Math.min(x, y) + 0.05); };
-  const sat = (c) => { const m = String(c).match(/[\\d.]+/g); if (!m) return 0; const [r, g, b] = m.slice(0, 3).map(Number); const mx = Math.max(r, g, b), mn = Math.min(r, g, b); return mx ? (mx - mn) / mx : 0; };
+  const contrast = (a, b) => { const x = lum(a), y = lum(b); if (x == null || y == null) return 21; return (Math.max(x, y) + 0.05) / (Math.min(x, y) + 0.05); };
+  const sat = (c) => { const p = parse(c); if (!p) return 0; const [r, g, b] = p; const mx = Math.max(r, g, b), mn = Math.min(r, g, b); return mx ? (mx - mn) / mx : 0; };
   const label = (e) => (e.getAttribute("aria-label") || e.innerText || e.value || e.title || "").replace(/\\s+/g, " ").trim();
   const CTRL = "button, a[href], [role=button], [role=tab], [role=link], summary, input, select, textarea, [tabindex]:not([tabindex='-1'])";
   const CLOSE = /^(✕|×|x|close|cancel|dismiss|done|ok|got it|back|←.*)$/i;
   const words = (t) => (t.match(/[A-Za-zÀ-ÿ'’]+/g) || []);
   const syll = (w) => { w = w.toLowerCase().replace(/[^a-z]/g, ""); if (w.length <= 3) return 1; w = w.replace(/(?:[^laeiouy]es|ed|[^laeiouy]e)$/, "").replace(/^y/, ""); const m = w.match(/[aeiouy]{1,2}/g); return m ? m.length : 1; };
+  // What sits on top of a control's centre, if it isn't the control itself (a tour bubble, a banner, a toast).
+  const coveredBy = (e, r) => { const x = r.left + r.width / 2, y = r.top + r.height / 2; if (x < 0 || y < 0 || x > innerWidth || y > innerHeight) return null; const h = document.elementFromPoint(x, y); if (!h || e.contains(h) || h.contains(e)) return null; const c = h.closest("[role=dialog], [role=alert], [class]") || h; return (label(c) || c.getAttribute("class") || c.tagName).toString().replace(/\\s+/g, " ").trim().slice(0, 50) || c.tagName.toLowerCase(); };
   window.__ux = {
     taps: [],
     cfg: {},
@@ -42,11 +48,12 @@ module.exports = `
         let prom = Math.sqrt(area) * (filled ? 1.8 + sat(bg) : 1) * (fw >= 600 ? 1.15 : 1) * (fs / 14);
         if (e.disabled || e.getAttribute("aria-disabled") === "true") prom *= 0.3;
         const lab = label(e);
-        return { i, label: lab.slice(0, 80), tag: e.tagName.toLowerCase(), role: e.getAttribute("role") || "", x: Math.round(r.left), y: Math.round(r.top), w: Math.round(r.width), h: Math.round(r.height),
-          disabled: !!e.disabled || e.getAttribute("aria-disabled") === "true", filled, prom: Math.round(prom), nav: inNav(e), help: isHelp(e), close: CLOSE.test(lab) || /close|dismiss/i.test(e.getAttribute("aria-label") || ""),
-          field: /^(INPUT|SELECT|TEXTAREA)$/.test(e.tagName), cut: !/^(INPUT|SELECT|TEXTAREA)$/.test(e.tagName) && (e.scrollWidth > e.clientWidth + 2 || e.scrollHeight > e.clientHeight + 4) && s.overflow !== 'visible', contrast: +contrast(fg, filled ? bg : under).toFixed(2), onScreen: r.bottom > 0 && r.top < H && r.right > 0 && r.left < W };
+        return { i, label: lab.slice(0, 80), tag: e.tagName.toLowerCase(), cls: String(e.className && e.className.baseVal != null ? e.className.baseVal : e.className || "").trim().split(/\\s+/).slice(0, 2).join("."), role: e.getAttribute("role") || "", x: Math.round(r.left), y: Math.round(r.top), w: Math.round(r.width), h: Math.round(r.height),
+          disabled: !!e.disabled || e.getAttribute("aria-disabled") === "true", filled, prom: Math.round(prom), nav: inNav(e), current: e.getAttribute("aria-current") != null && e.getAttribute("aria-current") !== "false" || e.getAttribute("aria-selected") === "true", help: isHelp(e), close: CLOSE.test(lab) || /close|dismiss/i.test(e.getAttribute("aria-label") || ""),
+          field: /^(INPUT|SELECT|TEXTAREA)$/.test(e.tagName), cut: !/^(INPUT|SELECT|TEXTAREA)$/.test(e.tagName) && (e.scrollWidth > e.clientWidth + 2 || e.scrollHeight > e.clientHeight + 4) && s.overflow !== 'visible', contrast: +contrast(fg, filled ? bg : under).toFixed(2), onScreen: r.bottom > 0 && r.top < H && r.right > 0 && r.left < W, covered: coveredBy(e, r) };
       });
-      const acts = controls.filter((c) => !c.nav && !c.disabled && !c.help && !c.field && c.label);
+      // The current tab / mode (aria-current, aria-selected) shows where you are; it is not a next step.
+      const acts = controls.filter((c) => !c.nav && !c.current && !c.disabled && !c.help && !c.field && c.label);
       const sorted = [...acts].sort((a, b) => b.prom - a.prom);
       const best = sorted[0];
       const primary = best && (!sorted[1] || best.prom >= sorted[1].prom * 1.25) ? best : null;
@@ -54,9 +61,11 @@ module.exports = `
       // Headings are left out: a big title saying where you are is not a distraction.
       const eye = [...scope.querySelectorAll("img, svg, canvas, [class*=result], strong, b")].filter((e) => !e.closest("h1,h2,h3,button,a,[role=button]")).filter(vis).map((e) => { const r = e.getBoundingClientRect(); const fs = parseFloat(getComputedStyle(e).fontSize) || 14; return { what: e.tagName.toLowerCase(), text: (e.textContent || "").trim().slice(0, 40), prom: Math.round(Math.sqrt(Math.min(r.width, W) * Math.min(r.height, H)) * (fs / 14)), y: Math.round(r.top) }; }).sort((a, b) => b.prom - a.prom).slice(0, 3);
       const text = (scope.innerText || "").replace(/\\s+/g, " ").trim();
-      const sentences = text.split(/[.!?]+\\s/).filter((x) => words(x).length >= 3);
-      const ws = words(text);
-      const grade = sentences.length && ws.length ? +(0.39 * (ws.length / sentences.length) + 11.8 * (ws.reduce((n, w) => n + syll(w), 0) / ws.length) - 15.59).toFixed(1) : 0;
+      // Reading level from prose only (paragraphs and list items of 6+ words, not control labels or lists of names).
+      const prose = [...scope.querySelectorAll("p, li, dd, blockquote")].filter((e) => vis(e) && !e.closest(CTRL) && words(e.innerText || "").length >= 6).map((e) => (e.innerText || "").replace(/\\s+/g, " ").trim()).join(" ");
+      const sentences = prose.split(/[.!?…]+(\\s|$)/).filter((x) => x && words(x).length >= 3);
+      const ws = words(prose);
+      const grade = sentences.length && ws.length >= 30 ? +(0.39 * (ws.length / sentences.length) + 11.8 * (ws.reduce((n, w) => n + syll(w), 0) / ws.length) - 15.59).toFixed(1) : 0;
       const explainedEls = cfg.explained ? [...scope.querySelectorAll(cfg.explained)].filter(vis) : [];
       const explained = new Set(explainedEls.map((e) => (e.textContent || "").trim().toLowerCase()));
       const lowText = [...scope.querySelectorAll("p, span, li, label, small, div")].filter((e) => vis(e) && e.childElementCount === 0 && (e.textContent || "").trim().length > 2).slice(0, 400).map((e) => { const s = getComputedStyle(e); return { text: e.textContent.trim().slice(0, 40), c: +contrast(s.color, bgOf(e)).toFixed(2), fs: parseFloat(s.fontSize) || 14 }; }).filter((t) => t.c < (t.fs >= 18 ? 3 : 4.5));
@@ -73,6 +82,8 @@ module.exports = `
     // Wait until the page stops changing (no DOM mutation for quietMs), max maxMs. Returns ms waited.
     settle(quietMs = 160, maxMs = 3000) { return new Promise((res) => { const t0 = performance.now(); let last = t0; const mo = new MutationObserver(() => { last = performance.now(); }); mo.observe(document.documentElement, { subtree: true, childList: true, attributes: true, characterData: true }); const tick = () => { const n = performance.now(); if (n - last >= quietMs || n - t0 >= maxMs) { mo.disconnect(); res(Math.round(last - t0)); } else setTimeout(tick, 40); }; setTimeout(tick, 40); }); },
     // Press the visible control best matching a label (top dialog first). Returns its box, or null.
+    // Is a control with this label visible (top dialog first)? For tasks that branch on what's on screen.
+    sees(text) { const want = String(text).toLowerCase(); return [...document.querySelectorAll(CTRL)].some((e) => vis(e) && !e.disabled && label(e).toLowerCase().includes(want)); },
     find(text, opts) {
       opts = opts || {};
       const want = String(text).toLowerCase();
@@ -81,7 +92,7 @@ module.exports = `
       for (const root of roots) {
         const cs = [...root.querySelectorAll(CTRL)].filter((e) => vis(e) && !e.disabled);
         const hit = cs.find((e) => label(e).toLowerCase() === want) || cs.find((e) => label(e).toLowerCase().startsWith(want)) || cs.find((e) => label(e).toLowerCase().includes(want));
-        if (hit) { hit.scrollIntoView({ block: "center" }); const r = hit.getBoundingClientRect(); return { x: Math.round(r.left + r.width / 2), y: Math.round(r.top + r.height / 2), label: label(hit).slice(0, 60) }; }
+        if (hit) { hit.scrollIntoView({ block: "center" }); const r = hit.getBoundingClientRect(); return { x: Math.round(r.left + r.width / 2), y: Math.round(r.top + r.height / 2), label: label(hit).slice(0, 60), covered: coveredBy(hit, r) }; }
       }
       return null;
     },

@@ -21,7 +21,14 @@
 - **"I'm stuck" button** for human testers (`ux install-stuck`, `ux stuck <file>`, `drive new --from`).
 - `init` installs the `ux-stranger` agent, scripts `bots:ux` / `bots:ux:all` (and `prebots:ux` on
   main), `.gitignore` `bots/.ux-drive/`. New dependency `axe-core`. coin-quest has a `ux` block.
-  Self-test 56 checks.
+  Self-test 61 checks.
+- Found while porting the first game (Dragonbane), all game-neutral: a **blocked** finding (the
+  next step sits under a tour bubble, a docked card or a toast — taps land on the wrong thing);
+  `ux.firstLaunch` (tasks start as a first launch, without the adapter's bot `initScript`);
+  `u.sees(label)` to branch on what is on screen; large text as the root font size (how phones
+  and browsers scale text) instead of page zoom; reading level from prose only; a question's equal
+  answers are not "no primary"; controls inside a closed `<details>` are not on screen; colours
+  from `color-mix()` are read correctly; unlabelled findings name the element's class; the current tab or mode (`aria-current` / `aria-selected`) is not a next step; a control missing right after the persona's own reload / going back is `lost-place` (warn), not a stall.
 - Contract: additive (`ux` block); adapters without it run as before (`play-bots ux` says how to add one).
 
 ## 1.2.0 — 2026-11-30

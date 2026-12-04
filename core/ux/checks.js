@@ -1,7 +1,7 @@
 /* core/ux/checks.js — is this screen easy to use, for this persona? Game-neutral: works from a
    screen snapshot (core/ux/observe.js) plus the adapter's ux block (jargon, dead-end exceptions).
    Finding kinds and how much they cost the screen's ease score:
-     fail  dead-end · dialog-no-forward · no-feedback · unlabelled · overflow · budget · error · stall · a11y-serious
+     fail  dead-end · dialog-no-forward · blocked · no-feedback · unlabelled · overflow · budget · error · stall · a11y-serious
      warn  no-primary · choice-overload · jargon · reading-level · small-target · out-of-thumb · attention
            · low-contrast · cut-off · dead-tap · rage-tap · wander · slow · help-needed · surprise · stuck · a11y
      note  visual-change · storage
@@ -14,6 +14,7 @@ const KINDS = {
   overflow: ["fail", "The screen scrolls sideways (something is wider than the screen)"],
   budget: ["fail", "The task took more taps or time than its budget"],
   error: ["fail", "A page error"],
+  blocked: ["fail", "The next step is covered by something else (a bubble, banner or toast sits on top of it)"],
   stall: ["fail", "The bot could not finish the task (a control it needed was missing)"],
   "a11y-serious": ["fail", "Serious accessibility problem (axe)"],
   "no-primary": ["warn", "No one action stands out as the next step"],
@@ -49,7 +50,7 @@ function checkScreen(snap, persona, ux = {}, ctx = {}) {
   const out = [];
   const add = (kind, detail, extra) => out.push({ kind, sev: sevOf(kind), message: KINDS[kind] ? KINDS[kind][1] : kind, detail: detail || "", screen: snap.signature, ...(extra || {}) });
   const C = persona.checks || {};
-  const acts = snap.controls.filter((c) => !c.nav && !c.disabled && !c.help && !c.field && c.label && c.onScreen !== false);
+  const acts = snap.controls.filter((c) => !c.nav && !c.current && !c.disabled && !c.help && !c.field && c.label && c.onScreen !== false);
   const forward = acts.filter((c) => !c.close);
   const endOk = (ux.ends || []).some((re) => new RegExp(re, "i").test(snap.signature));
   const navLeft = snap.controls.some((c) => c.nav && !c.disabled);
@@ -57,7 +58,9 @@ function checkScreen(snap, persona, ux = {}, ctx = {}) {
   if (!endOk && !forward.length && !snap.controls.some((c) => c.field && !c.disabled)) add("dead-end", snap.dialog ? `Dialog "${snap.dialog.title}" has only: ${acts.map((c) => c.label).join(", ") || "nothing"}` : `Only ${navLeft ? "the tab bar" : "nothing"} to tap`);
   // A result shown, and the only way on is a close button.
   if (snap.dialog && (snap.results.length || ctx.afterResult) && !forward.length && !endOk) add("dialog-no-forward", `"${snap.dialog.title}": result "${(snap.results[0] || "").slice(0, 80)}", controls: ${acts.map((c) => c.label).join(", ")}`);
-  if (forward.length >= 2 && snap.primary == null) add("no-primary", `Equal-looking: ${forward.slice().sort((a, b) => b.prom - a.prom).slice(0, 4).map((c) => c.label).join(" · ")}`);
+  // A question ("How will you play?") legitimately offers equal answers: no-primary doesn't apply.
+  const asks = [snap.dialog && snap.dialog.title, ...(snap.headings || [])].some((h) => /\?\s*$/.test(String(h || "")));
+  if (forward.length >= 2 && snap.primary == null && !asks) add("no-primary", `Equal-looking: ${forward.slice().sort((a, b) => b.prom - a.prom).slice(0, 4).map((c) => c.label).join(" · ")}`);
   const equal = forward.filter((c) => c.prom >= snap.bestProm * 0.6);
   if (equal.length > (C.maxChoices || 5)) add("choice-overload", `${equal.length} similar choices (max ${C.maxChoices || 5}): ${equal.slice(0, 10).map((c) => c.label).join(" · ")}`);
   if (C.jargon && ux.jargon && ux.jargon.length) {
@@ -66,10 +69,12 @@ function checkScreen(snap, persona, ux = {}, ctx = {}) {
     const hits = ux.jargon.filter((j) => { const w = (j.word || j).toLowerCase(); return !explained.has(w) && new RegExp("[^a-z]" + esc(w) + "[^a-z]", "i").test(text); });
     if (hits.length) add("jargon", hits.slice(0, 8).map((j) => (j.word || j) + (j.plain ? ` (say: "${j.plain}")` : "")).join(" · "));
   }
-  if (snap.text.length > 160 && snap.grade > (C.readingGrade || 8) + 2) add("reading-level", `Reading grade ≈ ${snap.grade} (this persona: ≤ ${C.readingGrade || 8})`);
+  if (snap.grade && snap.grade > (C.readingGrade || 8) + 2) add("reading-level", `Reading grade ≈ ${snap.grade} (this persona: ≤ ${C.readingGrade || 8})`);
   const small = acts.filter((c) => c.onScreen !== false && (c.w < (C.minTarget || 44) - 8 || c.h < (C.minTarget || 44) - 12));
   if (small.length) add("small-target", small.slice(0, 6).map((c) => `${c.label} (${c.w}×${c.h})`).join(" · "));
   const prim = snap.primary != null ? snap.controls[snap.primary] : null;
+  if (prim && prim.covered) add("blocked", `"${prim.label}" is under "${prim.covered}"`);
+  else { const cov = acts.filter((c) => c.covered && c.onScreen !== false); if (cov.length && cov.length === forward.length) add("blocked", `Every way on is covered: ${cov.slice(0, 4).map((c) => `"${c.label}" under "${c.covered}"`).join(" · ")}`); }
   if (C.thumb && snap.W < 600 && prim && !snap.dialog) {
     const cy = prim.y + prim.h / 2, lim = snap.H * (C.thumb === "strict" ? 0.5 : 0.35);
     if (cy < lim) add("out-of-thumb", `"${prim.label}" sits at ${Math.round(cy / snap.H * 100)}% from the top`);
@@ -79,7 +84,7 @@ function checkScreen(snap, persona, ux = {}, ctx = {}) {
   const cut = acts.filter((c) => c.cut);
   if (cut.length) add("cut-off", cut.slice(0, 5).map((c) => c.label).join(" · "));
   const unl = snap.controls.filter((c) => !c.label && !c.field && c.onScreen !== false);
-  if (unl.length) add("unlabelled", `${unl.length} control(s): ${unl.slice(0, 4).map((c) => `<${c.tag}> at ${c.x},${c.y}`).join(" · ")}`);
+  if (unl.length) add("unlabelled", `${unl.length} control(s): ${unl.slice(0, 4).map((c) => `<${c.tag}${c.cls ? "." + c.cls : ""}> at ${c.x},${c.y}`).join(" · ")}`);
   if (snap.overflowX) add("overflow", `Page is wider than ${snap.W}px`);
   if (snap.storage > (ux.storageBudget || 3e6)) add("storage", `${Math.round(snap.storage / 1024)} KB in local storage`);
   return out.filter((f) => !(ux.accept || []).some((a) => (a.kind || a) === f.kind && (!a.screen || new RegExp(a.screen, "i").test(f.screen))));

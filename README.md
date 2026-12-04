@@ -245,6 +245,7 @@ ux: {
   explained: ".gloss",          // CSS: words the screen explains (not counted as jargon)
   result: ".roll-result",       // CSS: where results appear (for "result with no way on")
   nav: "nav", help: ".help-btn", dialog: "[role=dialog]",
+  firstLaunch: true,            // start each task as a first launch (skip the adapter's initScript)
   level: (lvl) => `localStorage.setItem("help-level", "${'${lvl}'}")`,   // persona level → the app's own help level
   undo: [{ id: "remove-item", what: "Remove an item by mistake", mistake: async (u) => { … }, undo: ["Undo"] }],
   update: { sw: "service-worker.js", prompt: ".update-toast" },
@@ -254,7 +255,7 @@ ux: {
 },
 ```
 
-`u` in a task: `tap(label | {tag} | n, {result, soft, mayDoNothing, help})`, `type(label, text)`,
+`u` in a task: `tap(label | {tag} | {css} | n, {result, soft, mayDoNothing, help})`, `sees(label)`, `type(label | css, text)`,
 `choose(css, option)`, `expect(textOrCss, why)`, `look()`, `wait(ms)`, `eval(fn)`, `note(text)`.
 
 **The AI stranger.** `init` installs `.claude/agents/ux-stranger.md`. Ask Claude Code: *"Use the
