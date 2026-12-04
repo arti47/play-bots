@@ -233,6 +233,11 @@ npx play-bots ux compare <reportA> <reportB>
 Report: `bots/reports/ux/index.html` (stuck points ranked by how many personas hit them, with
 pictures). Exit 1 on any fail finding.
 
+**Upgrade to get it.** A project following `main` already has it (`play-bots latest` runs before
+every test and bot run; `npm run bots:update` moves the lock). A project pinned to a tag:
+`npx --yes github:arti47/play-bots init --update && npm install` — this adds the `bots:ux` scripts
+and the `ux-stranger` agent and never touches your adapter.
+
 **Activate it** — add a `ux` block to your adapter:
 
 ```js
