@@ -73,6 +73,15 @@ module.exports = {
     return out;
   },
 
+  // The UX bots (npm run bots:ux): tasks a person does, by visible label, with budgets.
+  // See node_modules/play-bots/README.md, "UX bots". Uncomment and adapt:
+  // ux: {
+  //   tasks: [{ id: "first-action", goal: "Do the first thing the game asks", budget: { taps: 5, seconds: 30 },
+  //     async run(u) { await u.tap("Start", { result: true }); } }],
+  //   jargon: [{ word: "initiative", plain: "turn order" }],
+  //   result: ".result", nav: "nav", dialog: "[role=dialog]",
+  // },
+
   // The AI player's driver (play-bots drive …): optional hooks, see node_modules/play-bots/lib/drive.js.
   drive: {
     // route: "() => location.hash.slice(1) || 'home'",

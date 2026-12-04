@@ -2,3 +2,4 @@ node_modules/
 **/bots/reports/
 **/bots/.drive/
 *.tgz
+**/bots/.ux-drive/

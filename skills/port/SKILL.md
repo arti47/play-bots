@@ -34,5 +34,9 @@ decision is theirs (which modes, how many players, GM or GM-less, which rules to
    `device` per seat; act through `ctx.on(bot)` and call `ctx.settle()` before comparing devices.
 9. **The AI player** (optional): `drive` hooks in the adapter so `npx play-bots drive` can print
    the game state; then the `solo-rpg-playtester` agent can play a session.
+10. **The UX bots** (recommended): a `ux` block — the tasks a newcomer does (first hero, first
+   roll and carrying on after it, a fight, rest, ending a session, writing the story), each with a
+   budget; the game's jargon with plain words; CSS for results, nav, help, dialogs; `level()` to
+   map persona levels to the app's help level. Run `npm run bots:ux` and fix what it finds.
 
 Report progress the way the project's instructions ask (e.g. its CLAUDE.md).

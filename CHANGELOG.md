@@ -2,6 +2,28 @@
 
 ## Unreleased (on `main`)
 
+## 1.3.0 — 2026-12-04
+
+- **UX bots** (`play-bots ux`): is the app easy to use? Personas (21: newbie, non-RPG player, RPG
+  veteran, rules veteran, GM, child, parent with child, second language, impatient, cautious, lost,
+  skimmer, chaos, 200% text, screen reader, one-handed, small phone, tablet, colour-blind, low
+  light, bad network) play the adapter's `ux.tasks` through the screen by visible label. Every
+  screen is checked (`core/ux/checks.js`): dead ends, a result dialog with only ✕, no feedback,
+  unnamed controls, sideways scroll, budgets, errors, axe — fail; no primary action, choice
+  overload, jargon, reading level, target size, thumb reach, attention, contrast, cut-off, dead /
+  rage taps, wandering, slow, help needed — warn. Plus interruptions (reload / a week later /
+  background), undo, an app-update prompt check, screen-reader reading order, pixel baselines,
+  heatmaps, an ease score with history, A/B variants, replay with video, shrink (delta debugging),
+  `compare`. Report `bots/reports/ux/`. Exit 1 on a fail.
+- **The AI stranger:** `play-bots ux drive` (screen-only daemon driver: look, glance, predict, tap,
+  ok/surprise, stuck, quiz/answer, explain, critic, interrupt, end) and the `ux-stranger` agent;
+  sessions merge into the report.
+- **"I'm stuck" button** for human testers (`ux install-stuck`, `ux stuck <file>`, `drive new --from`).
+- `init` installs the `ux-stranger` agent, scripts `bots:ux` / `bots:ux:all` (and `prebots:ux` on
+  main), `.gitignore` `bots/.ux-drive/`. New dependency `axe-core`. coin-quest has a `ux` block.
+  Self-test 56 checks.
+- Contract: additive (`ux` block); adapters without it run as before (`play-bots ux` says how to add one).
+
 ## 1.2.0 — 2026-11-30
 
 - **Rules coverage.** Adapters list every rule their rulebook defines in `rules` (`checked` /

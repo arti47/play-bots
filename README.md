@@ -202,6 +202,72 @@ Debugging a phone-each run:
 Phone-each runs replay each bot's choices from the seed, but timing between phones (and so the
 exact story) can differ from run to run.
 
+## UX bots — is the app easy to use?
+
+The scripted bots check the rules; the UX bots check whether **a person** gets through. Personas
+(a total newbie, an impatient tapper, a child, a rules veteran, 200% text, a screen-reader user,
+colour-blind, a dim room, a bad network, one-handed, a small phone, a tablet…) play your tasks
+through the real screen, tapping controls **by their visible label**. After every tap the screen is
+checked:
+
+| Fails the run | Warns |
+|---|---|
+| **dead end** (nothing to do but close) · **a result dialog whose only way on is ✕** · an action with no visible feedback · unnamed controls · sideways scrolling · a broken task budget · page errors · a control the task needed is missing · serious accessibility (axe) | no clear next step · too many equal choices · unexplained game words · reading level · small tap targets · main action out of thumb reach · something else catches the eye first · faint text · cut-off labels · dead taps · rage taps · going back and forth · slow responses · help needed · lost place after an interruption · a mistake that can't be undone · no "update available" prompt |
+
+Also run: **interruptions** (reload, come back a week later, the app in the background), **undo**
+of a mistake, a **new app version** deployed mid-session, a reading-order check for screen
+readers, **pixel baselines** (what changed since the accepted look), tap **heatmaps**, an **ease
+score** 0–100 with a trend over runs, **A/B** variants, **replay** with video and **shrink** (the
+shortest tap list that still shows a finding).
+
+```
+npm run bots:ux                       # quick personas: newbie, impatient, rules veteran, large text
+npm run bots:ux:all                   # every persona
+npx play-bots ux --personas child,gm --tasks first-roll
+npx play-bots ux --variant a,b        # A/B (adapter ux.variants)
+npx play-bots ux --update-baseline    # accept today's look
+npx play-bots ux replay newbie-first-roll --video --shrink
+npx play-bots ux compare <reportA> <reportB>
+```
+
+Report: `bots/reports/ux/index.html` (stuck points ranked by how many personas hit them, with
+pictures). Exit 1 on any fail finding.
+
+**Activate it** — add a `ux` block to your adapter:
+
+```js
+ux: {
+  tasks: [   // what a person does, step by step, by visible label; a budget each
+    { id: "first-roll", goal: "Make a first roll and carry on", budget: { taps: 6, seconds: 30 },
+      async run(u) { await u.tap("Roll", { result: true }); await u.tap("Continue"); await u.expect("Your turn"); } },
+  ],
+  jargon: [{ word: "bane", plain: "a harder roll" }],   // words a newcomer won't know
+  explained: ".gloss",          // CSS: words the screen explains (not counted as jargon)
+  result: ".roll-result",       // CSS: where results appear (for "result with no way on")
+  nav: "nav", help: ".help-btn", dialog: "[role=dialog]",
+  level: (lvl) => `localStorage.setItem("help-level", "${'${lvl}'}")`,   // persona level → the app's own help level
+  undo: [{ id: "remove-item", what: "Remove an item by mistake", mistake: async (u) => { … }, undo: ["Undo"] }],
+  update: { sw: "service-worker.js", prompt: ".update-toast" },
+  quiz: [{ q: "How many HP does your hero have?", answer: "() => document.querySelector('.hp').textContent" }],
+  strangerGoals: ["Make a hero and play one scene"],
+  ends: ["Game over"], accept: [{ kind: "small-target", screen: "Settings" }],
+},
+```
+
+`u` in a task: `tap(label | {tag} | n, {result, soft, mayDoNothing, help})`, `type(label, text)`,
+`choose(css, option)`, `expect(textOrCss, why)`, `look()`, `wait(ms)`, `eval(fn)`, `note(text)`.
+
+**The AI stranger.** `init` installs `.claude/agents/ux-stranger.md`. Ask Claude Code: *"Use the
+ux-stranger agent as a total newbie: make a hero and play one scene."* It plays from the screen
+only (screenshots, words, numbered controls) through `npx play-bots ux drive …`, predicts every tap,
+says when it is surprised or stuck, takes a quiz on what the app taught it, explains the game back
+and critiques the worst screens. Its sessions are merged into the next `npm run bots:ux` report.
+
+**"I'm stuck" button for real testers.** `npx play-bots ux install-stuck` copies a dev-only
+button that a tester turns on with `?stuck`; it saves what they tapped and saw. Then
+`npx play-bots ux stuck <file.json>` checks that screen, or
+`npx play-bots ux drive new --from <file.json>` lets the AI stranger carry on from there.
+
 ## The AI player
 
 The scripted bots catch breakage. Confusion needs a reader. That reader is the
@@ -229,7 +295,7 @@ const { runAll, serve, Screen, fakefire, report } = require("play-bots");
 ## Develop
 
 ```bash
-npm install && npm test     # the data model and rules, the demo game in both modes, planted bugs caught, init, the driver
+npm install && npm test     # the data model and rules, the demo game in both modes, planted bugs caught, the UX checks, init, the driver
 ```
 
 Working on play-bots itself (any Claude account): read [`CLAUDE.md`](CLAUDE.md) first — the

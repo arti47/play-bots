@@ -69,6 +69,20 @@ module.exports = {
     return [];
   },
 
+  // The UX bots (npx play-bots ux): tasks a person does, with budgets; words a newcomer won't know.
+  ux: {
+    tasks: [
+      { id: "first-roll", goal: "Make your first roll and see what happened", budget: { taps: 2, seconds: 8 },
+        async run(u) { await u.tap("Roll", { result: true }); await u.expect("[data-bot=roll-result]:not([hidden])", "A roll shows its result"); } },
+      { id: "three-rolls", goal: "Roll three times and read the story", budget: { taps: 4, seconds: 12 },
+        async run(u) { for (let i = 0; i < 3; i++) await u.tap("Roll", { result: true }); await u.expect("[data-bot=log-entry]", "The story shows the rolls"); } },
+    ],
+    jargon: [{ word: "d20", plain: "a twenty-sided die" }],
+    result: "[data-bot=roll-result]",
+    screens: ["Coin Quest"],
+    quiz: [{ q: "What number do you need to roll to succeed?", answer: "() => 'equal or under ' + document.getElementById('skill').textContent" }],
+  },
+
   drive: {
     stateLines: "() => [...document.querySelectorAll('[data-bot=log-entry]')].slice(-5).map((e) => '  · ' + e.textContent)",
     verbs: { journal: { help: "the whole story", run: async ({ page }) => page.evaluate(() => [...document.querySelectorAll("[data-bot=log-entry]")].map((e) => "· " + e.textContent).join("\n") || "(empty)") } },

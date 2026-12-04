@@ -113,6 +113,35 @@ const quietly = async (fn) => { const log = console.log; console.log = () => {};
   }
   server.close();
 
+  // ---- UX bots: the screen checks catch a dead end after a result, and pass a screen with a way on ----
+  {
+    const { launch } = require("../core/env");
+    const OBSERVE = require("../core/ux/observe");
+    const { checkScreen, ease } = require("../core/ux/checks");
+    const P = require("../core/ux/personas");
+    const browser = await launch();
+    const page = await browser.newPage({ viewport: { width: 390, height: 844 } });
+    const look = async (html) => { await page.setContent(`<script>${OBSERVE}</script>` + html); return checkScreen(await page.evaluate(() => window.__ux.snapshot({ result: ".res" })), P.byId.newbie, { jargon: [{ word: "bane", plain: "harder roll" }] }, { afterResult: true }).map((f) => f.kind); };
+    const stuck = await look('<div role="dialog"><h2>Roll</h2><p class="res">Rolled 7 vs 12: success</p><button aria-label="Close">✕</button></div>');
+    ok("ux: a result dialog with only ✕ is a dead end with no way forward", stuck.includes("dead-end") && stuck.includes("dialog-no-forward"), stuck.join(","));
+    const fine = await look('<div role="dialog"><h2>Roll</h2><p class="res">Rolled 7 vs 12: success — you sneak past.</p><button style="background:#7a1f1f;color:#fff;padding:14px 24px;font-weight:700">Continue the story</button><button aria-label="Close">✕</button></div>');
+    ok("ux: the same dialog with a Continue button passes", !fine.includes("dead-end") && !fine.includes("dialog-no-forward"), fine.join(","));
+    const jar = await look('<main><p>Roll with a bane.</p><button style="padding:14px 24px">Roll</button></main>');
+    ok("ux: an unexplained game word is jargon", jar.includes("jargon"), jar.join(","));
+    const many = await look("<main>" + Array.from({ length: 9 }, (_, i) => `<button style="padding:14px 24px">Choice ${i}</button>`).join("") + "</main>");
+    ok("ux: nine equal buttons are choice overload with no primary", many.includes("choice-overload") && many.includes("no-primary"), many.join(","));
+    ok("ux: ease falls with findings", ease([{ kind: "dead-end", sev: "fail" }]) === 75 && ease([]) === 100);
+    ok("ux: persona sets (quick, all, ids)", P.pick("quick").length === 4 && P.pick("all").length >= 20 && P.pick("child,gm").map((p) => p.id).join() === "child,gm");
+    await browser.close();
+    const ux = require("../lib/ux");
+    const out = path.join(os.tmpdir(), "pb-test-ux");
+    const code = await quietly(() => ux.main(["--personas", "newbie,large-text", "--no-update-check", "--quiet", "--root", DEMO, "--out", out]));
+    const R = JSON.parse(fs.readFileSync(path.join(out, "results.json"), "utf8"));
+    ok("ux: the demo's tasks pass for a newbie and at 200% text", code === 0 && R.runs.length === 4 && R.runs.every((r) => r.metrics.done), R.runs.map((r) => r.id + ":" + r.findings.filter((f) => f.sev === "fail").map((f) => f.kind + " " + f.detail).join(";")).join(" | "));
+    ok("ux: the report, interruptions and shots are written", /Stuck points|Personas/.test(fs.readFileSync(path.join(out, "index.html"), "utf8")) && R.interrupts.length >= 3 && fs.readdirSync(path.join(out, "shots")).length > 4);
+    fs.rmSync(path.join(DEMO, "bots/reports/ux-history.json"), { force: true });
+  }
+
   // ---- init on a fresh project ----
   const fresh = fs.mkdtempSync(path.join(os.tmpdir(), "pb-init-"));
   fs.copyFileSync(path.join(DEMO, "index.html"), path.join(fresh, "index.html"));
@@ -121,6 +150,7 @@ const quietly = async (fn) => { const log = console.log; console.log = () => {};
   const pkg = JSON.parse(fs.readFileSync(path.join(fresh, "package.json"), "utf8"));
   ok("init pins play-bots to this release", /#v\d+\.\d+\.\d+$/.test(pkg.devDependencies["play-bots"] || ""), pkg.devDependencies["play-bots"]);
   ok("init adds the bots scripts", pkg.scripts.bots === "play-bots run" && pkg.scripts["bots:quick"] === "play-bots run --quick");
+  ok("init adds the UX bots: scripts, the ux-stranger agent, .gitignore", pkg.scripts["bots:ux"] === "play-bots ux" && fs.existsSync(path.join(fresh, ".claude/agents/ux-stranger.md")) && /bots\/\.ux-drive\//.test(fs.readFileSync(path.join(fresh, ".gitignore"), "utf8")));
   ok("init writes a starter adapter, the agent, the skill and .gitignore lines", ["bots/adapters/my-game/index.js", "bots/adapters/my-game/flows.js", "bots/adapters/my-game/referee.js", ".claude/agents/solo-rpg-playtester.md", ".claude/skills/play-bots/SKILL.md"].every((f) => fs.existsSync(path.join(fresh, f))) && /bots\/reports\//.test(fs.readFileSync(path.join(fresh, ".gitignore"), "utf8")));
   fs.writeFileSync(path.join(fresh, "bots/adapters/my-game/flows.js"), fs.readFileSync(path.join(fresh, "bots/adapters/my-game/flows.js"), "utf8") + "\n// mine\n");
   await quietly(() => require("../lib/init").main(["--root", fresh, "--no-install", "--update"]));
@@ -130,7 +160,7 @@ const quietly = async (fn) => { const log = console.log; console.log = () => {};
   await quietly(() => require("../lib/init").main(["--root", fresh, "--no-install", "--update"]));
   pm = JSON.parse(fs.readFileSync(path.join(fresh, "package.json"), "utf8"));
   ok("init --main follows main, adds bots:update, and --update keeps it on main", /#main$/.test(pm.devDependencies["play-bots"]) && /#main$/.test(pm.scripts["bots:update"] || ""), pm.devDependencies["play-bots"]);
-  ok("init --main runs play-bots latest before test and bot runs (once)", ["pretest", "prebots", "prebots:quick"].every((s) => /^\(play-bots latest \|\| npm install --no-save [^)]*#main \|\| echo [^)]*\)$/.test(pm.scripts[s])), JSON.stringify(pm.scripts));
+  ok("init --main runs play-bots latest before test and bot runs (once)", ["pretest", "prebots", "prebots:quick", "prebots:ux"].every((s) => /^\(play-bots latest \|\| npm install --no-save [^)]*#main \|\| echo [^)]*\)$/.test(pm.scripts[s])), JSON.stringify(pm.scripts));
   process.env.PLAY_BOTS_LATEST = "0";
   ok("play-bots latest: PLAY_BOTS_LATEST=0 skips it", require("../lib/latest").main([], { root: fresh }) === 0);
   delete process.env.PLAY_BOTS_LATEST;

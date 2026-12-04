@@ -1,6 +1,6 @@
 ---
 name: play-bots
-description: How this project's play bots work (play-bots {{VERSION}}, adapter bots/adapters/{{GAME}}) — running them, reading the report, porting or extending the adapter, the AI playtester, and updating play-bots. Use when the user asks about the bots, bot tests, play testing, a bot report, or a change that touches controls the bots use.
+description: How this project's play bots work (play-bots {{VERSION}}, adapter bots/adapters/{{GAME}}) — running them, reading the report, porting or extending the adapter, the AI playtester, the UX bots (is the app easy to use?), and updating play-bots. Use when the user asks about the bots, bot tests, play testing, a bot report, UX / usability / "people get stuck", or a change that touches controls the bots use.
 ---
 
 # Play bots in this project
@@ -22,6 +22,12 @@ description: How this project's play bots work (play-bots {{VERSION}}, adapter b
   one when adding a control the bots need; extend `flows.js` when a new play path appears.
 - **Porting / extending:** follow `node_modules/play-bots/README.md` ("Porting to another game").
 - **AI playtester:** the `solo-rpg-playtester` agent plays a session through `npx play-bots drive`.
+- **UX bots:** `npm run bots:ux` (quick personas) · `npm run bots:ux:all` — personas play the
+  adapter's `ux.tasks` by visible label and flag dead ends, a result with only ✕, no clear next
+  step, jargon, small targets, budgets… Report `bots/reports/ux/index.html`. No `ux` block yet →
+  add one (README "UX bots"). The `ux-stranger` agent plays as a newcomer from the screen only
+  (`npx play-bots ux drive …`). Fix stuck points in the app, not by loosening the checks; use
+  `ux.accept` only for a finding the owner has accepted.
 - **Update play-bots:** `npx --yes github:arti47/play-bots init --update` (moves the version pin
   to the latest release and refreshes the agent and this skill; your adapter is never touched),
   then `npm install` and `npm run bots:quick`. A project on play-bots' `main` (pin ends in `#main`)

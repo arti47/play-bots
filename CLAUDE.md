@@ -115,7 +115,15 @@ were first built), then when the bots were lifted into this repo.
 | Path | What it is |
 |---|---|
 | `package.json` | name `play-bots`, `version` (the release), `bin.play-bots`, `main: core/index.js`, dependency `playwright-core`, `files` list (what installs into projects). **No `exports` field** — projects deep-require `play-bots/core/...` and `play-bots/lib/...`. |
-| `bin/play-bots.js` | CLI dispatcher: `init`, `run`, `drive`, `doctor`, `version`, help. |
+| `bin/play-bots.js` | CLI dispatcher: `init`, `run`, `drive`, `ux`, `mutate`, `latest`, `doctor`, `version`, help. |
+| `lib/ux.js` | `play-bots ux` (§6.2): personas play `ux.tasks`, per-tap checks, budgets, interruptions, undo, update check, axe, baselines, A/B, `replay` / `--shrink`, `stuck`, `install-stuck`, `compare`. Exports `main`, `playTask`. |
+| `lib/ux-report.js` | The UX report (HTML + `results.json`) and `bots/reports/ux-history.json` (ease trend). |
+| `lib/ux-drive.js` | `play-bots ux drive`: the AI stranger's screen-only driver — a small daemon (`bots/.ux-drive/server.json`) the CLI talks to; sessions saved to `bots/reports/ux-ai/`. |
+| `core/ux/observe.js` | Page script `window.__ux`: what a person sees (controls with prominence / primary / close / nav / help, dialog, words, reading grade, contrast, cut-off, overflow), `hash`, `settle`, `find`, `numbered`, `tapAt`, a tap log. Reads only the screen, never test tags. |
+| `core/ux/checks.js` | The finding kinds (fail / warn / note), `checkScreen(snap, persona, ux, ctx)`, `ease()`. |
+| `core/ux/personas.js` | The 21 personas (viewport, text size, filters, level, check strictness, behaviour, brief) and `pick()`. |
+| `templates/agent/ux-stranger.md` | The AI stranger subagent `init` installs. |
+| `templates/stuck/stuck-button.js` | The dev-only "I'm stuck" button (`ux install-stuck`). |
 | `lib/project.js` | Finds the project root (nearest `package.json`), lists/loads adapters (`bots/adapters/<game>/index.js`), resolves `appRoot`. |
 | `lib/run.js` | `play-bots run` — modes, seeds, options, serve the app, `runAll`, write the report. Exports `main(argv)`. |
 | `lib/drive.js` | `play-bots drive` — the AI player's one-beat-at-a-time driver, with adapter hooks. Exports `main(argv, {root})`. |
@@ -275,6 +283,31 @@ nothing". Coverage makes the difference visible; mutants prove the checks bite.
   Report `bots/reports/mutants/`; exit 1 on any missed or stale.
 - `play-bots doctor` shows the inventory counts and mutants, or warns that there are none.
 
+### 6.2 The UX bots (since 1.3.0) — `adapter.ux`
+
+**Why:** the owner got stuck after every roll — the result showed in a dialog whose only control
+was ✕, in numbers, with no next step. Rules bots can't see that; the UX bots measure what a person
+sees, game-neutrally, so every consumer gets the same checks.
+
+All optional. `tasks` is the only thing needed to run.
+- `tasks: [{ id, goal, budget: { taps, seconds }, run: async (u) => … }]` — by **visible label**
+  (`u.tap("Roll", { result: true })` marks the next screen as "after a result"), `u.type`,
+  `u.choose`, `u.expect(textOrCss, why)` (no-feedback if it never appears), `u.look`, `u.wait`,
+  `u.eval`, `u.note`. A control that can't be found = `stall` (fail).
+- Screen config (CSS): `nav`, `help`, `explained` (words the screen explains), `result`, `dialog`,
+  `screen`; `route` (a page-function string naming the screen; else `drive.route`).
+- `jargon: [{ word, plain }]`, `ends: [regex]` (screens allowed to be dead ends), `eyeOk: [regex]`,
+  `accept: [{ kind, screen? }]` (accepted findings), `storageBudget`, `slowMs`.
+- `level(personaLevel)` → init script mapping "new" / "some" / "veteran" to the app's help level;
+  `initScript`; `variants: { a: script, b: script }` for A/B.
+- `undo: [{ id, what, mistake: async (u), undo: [labels] }]`; `update: { sw, prompt }`;
+  `screens: [names]` (unvisited ones are noted); `quiz: [{ q, answer: pageFnSource }]`;
+  `strangerGoals: [text]`.
+
+Personas scale budgets (`tapsFactor`, `secondsFactor`) and strictness (reading grade, max choices,
+thumb reach, target size, jargon). Rage taps count only taps that changed nothing. Headings are not
+attention competitors. Fail findings exit 1, so a consumer may run the UX bots in its tests.
+
 ---
 
 ## 7. The driver (`play-bots drive`) and its hooks
@@ -386,15 +419,16 @@ The command is `npx --yes github:arti47/play-bots init`. Options: `--game <name>
   pre-script becomes `play-bots latest && <it>`; never added twice), so every test and bot run uses
   the newest main. `--update` on a main project keeps `#main` and installs the newest main.
 - `playwright-core` is added unless the project already has a Playwright package.
-- Scripts: `bots` = `play-bots run` (it also replaces an old `node bots/run.js` script) and
-  `bots:quick` = `play-bots run --quick`.
+- Scripts: `bots` = `play-bots run` (it also replaces an old `node bots/run.js` script),
+  `bots:quick` = `play-bots run --quick`, `bots:ux` = `play-bots ux`, `bots:ux:all` =
+  `play-bots ux --personas all` (and `prebots:ux` = the latest step on `--main`).
 
 **Starter adapter:** `bots/adapters/<game>/` from the templates, **only if `index.js` is
 missing**. Your adapter is never overwritten.
 
-**`.gitignore`:** adds `bots/reports/` and `bots/.drive/` if missing.
+**`.gitignore`:** adds `bots/reports/`, `bots/.drive/` and `bots/.ux-drive/` if missing.
 
-**`.claude/agents/solo-rpg-playtester.md` and `.claude/skills/play-bots/SKILL.md`:** written if
+**`.claude/agents/solo-rpg-playtester.md`, `.claude/agents/ux-stranger.md` and `.claude/skills/play-bots/SKILL.md`:** written if
 missing, or always with `--update`. If git ignores them, init says so (use `git add -f`).
 
 **Install:** runs `npm install` unless `--no-install`.
@@ -450,7 +484,7 @@ code (step 2 below). Work in progress goes on a branch, not `main`.
 
 ## 11. Self-test (`npm test` → `test/run.js`)
 
-`npm install` first; it needs a Chromium (§4 `env.js`). There are 47 checks:
+`npm install` first; it needs a Chromium (§4 `env.js`). There are 56 checks:
 - **Data model:** empty objects dropped, arrays, sparse keys, SDK validation throws, null prunes.
 - **Rules:** own entry yes, others' no, GM-only node, no auth means no read.
 - **Write order:** an early write is held, then applied in order; a held write's promise waits; a read waits for earlier writes.
@@ -463,7 +497,10 @@ code (step 2 below). Work in progress goes on a branch, not `main`.
   unknown ids, the no-inventory message, the demo's counts, the report matrix, `--strict-coverage`.
 - **Mutants:** a planted bug is caught by its rule's check, an unnoticeable change is missed, a
   vanished `find` is stale, and the file on disk is unchanged.
-- **init:** the pin, the scripts, the starter adapter, the agent, the skill and `.gitignore`;
+- **UX bots:** a result dialog with only ✕ is a dead end + dialog-no-forward; with a Continue
+  button it passes; jargon; choice overload; ease; persona sets; the demo's tasks pass for a newbie
+  and at 200% text and the report is written.
+- **init:** the pin, the scripts (incl. `bots:ux`), the starter adapter, both agents, the skill and `.gitignore`;
   `--update` leaves the adapter alone; the starter adapter plays an app straight away.
 - **Driver:** `new`, `do` plus an adapter verb, state carried between calls.
 
