@@ -25,7 +25,7 @@ module.exports = `
   const words = (t) => (t.match(/[A-Za-zÀ-ÿ'’]+/g) || []);
   const syll = (w) => { w = w.toLowerCase().replace(/[^a-z]/g, ""); if (w.length <= 3) return 1; w = w.replace(/(?:[^laeiouy]es|ed|[^laeiouy]e)$/, "").replace(/^y/, ""); const m = w.match(/[aeiouy]{1,2}/g); return m ? m.length : 1; };
   // What sits on top of a control's centre, if it isn't the control itself (a tour bubble, a banner, a toast).
-  const coveredBy = (e, r) => { const x = r.left + r.width / 2, y = r.top + r.height / 2; if (x < 0 || y < 0 || x > innerWidth || y > innerHeight) return null; const h = document.elementFromPoint(x, y); if (!h || e.contains(h) || h.contains(e)) return null; const c = h.closest("[role=dialog], [role=alert], [class]") || h; return (label(c) || c.getAttribute("class") || c.tagName).toString().replace(/\\s+/g, " ").trim().slice(0, 50) || c.tagName.toLowerCase(); };
+  const coveredBy = (e, r) => { const x = r.left + r.width / 2, y = r.top + r.height / 2; if (x < 0 || y < 0 || x > innerWidth || y > innerHeight) return null; const h = document.elementFromPoint(x, y); if (!h || e.contains(h) || h.contains(e)) return null; if (h.closest("header, nav, [role=banner], [role=navigation]")) return null;   /* page chrome content scrolls under — not a cover */ const c = h.closest("[role=dialog], [role=alert], [class]") || h; return (label(c) || c.getAttribute("class") || c.tagName).toString().replace(/\\s+/g, " ").trim().slice(0, 50) || c.tagName.toLowerCase(); };
   window.__ux = {
     taps: [],
     cfg: {},
@@ -92,7 +92,7 @@ module.exports = `
       for (const root of roots) {
         const cs = [...root.querySelectorAll(CTRL)].filter((e) => vis(e) && !e.disabled);
         const hit = cs.find((e) => label(e).toLowerCase() === want) || cs.find((e) => label(e).toLowerCase().startsWith(want)) || cs.find((e) => label(e).toLowerCase().includes(want));
-        if (hit) { hit.scrollIntoView({ block: "center" }); const r = hit.getBoundingClientRect(); return { x: Math.round(r.left + r.width / 2), y: Math.round(r.top + r.height / 2), label: label(hit).slice(0, 60), covered: coveredBy(hit, r) }; }
+        if (hit) { hit.scrollIntoView({ block: "center", inline: "center", behavior: "instant" }); const r = hit.getBoundingClientRect(); return { x: Math.round(r.left + r.width / 2), y: Math.round(r.top + r.height / 2), label: label(hit).slice(0, 60), covered: coveredBy(hit, r) }; }
       }
       return null;
     },

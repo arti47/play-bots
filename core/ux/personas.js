@@ -4,7 +4,7 @@
    scripted runs — how they behave (chaos taps, going back, reloading, skimming).
    The AI stranger bot gets the `brief` as its character sheet.
 
-   Fields: id, label, brief, viewport {width,height}, dpr, fontScale (1 = normal), filter (CSS),
+   Fields: id, label, brief, viewport {width,height}, dpr, fontScale (1 = normal), filter (CSS), pauseMs (look before a tap),
    reducedMotion, level ("new" | "some" | "veteran": the adapter maps it to the app's own help level),
    checks: { jargon, readingGrade, maxChoices, thumb, minTarget, tapsFactor, secondsFactor },
    behaviour: { chaos, back, reload, doubleTap, oddInput, rotate, skim, readsHelp }                 */
@@ -19,7 +19,8 @@ const FILTERS = {
 };
 
 const PHONE = { width: 390, height: 844 };
-const base = (p) => ({ viewport: PHONE, dpr: 1, fontScale: 1, filter: null, reducedMotion: "reduce", level: "new", network: null, ...p,
+// pauseMs: how long the person looks before each tap (a bot taps faster than any person can read).
+const base = (p) => ({ viewport: PHONE, dpr: 1, fontScale: 1, filter: null, reducedMotion: "reduce", level: "new", network: null, pauseMs: 350, ...p,
   checks: { jargon: true, readingGrade: 8, maxChoices: 5, thumb: true, minTarget: 44, tapsFactor: 1, secondsFactor: 1, ...(p.checks || {}) },
   behaviour: { ...(p.behaviour || {}) } });
 
@@ -32,11 +33,11 @@ const LIST = [
   { id: "child", label: "Child (age 9–10)", brief: "Reads simple words, short sentences. Loves big pictures and buttons, skips long text, taps quickly.", checks: { readingGrade: 4, maxChoices: 4 }, behaviour: { skim: true } },
   { id: "parent-child", label: "Parent playing with a child", brief: "Plays with a child on one phone, passing it back and forth, often interrupted. Needs to see quickly whose turn it is and where they were.", behaviour: { reload: true } },
   { id: "second-language", label: "Second-language reader", brief: "Reads English slowly as a second language. Idioms and long sentences confuse; plain short words and icons help.", checks: { readingGrade: 6 } },
-  { id: "impatient", label: "Impatient tapper", brief: "Taps the first big button without reading. Double-taps when nothing seems to happen.", behaviour: { doubleTap: true, skim: true } },
+  { id: "impatient", label: "Impatient tapper", brief: "Taps the first big button without reading. Double-taps when nothing seems to happen.", pauseMs: 120, behaviour: { doubleTap: true, skim: true } },
   { id: "cautious", label: "Cautious reader", brief: "Reads everything, opens every help button, is afraid to press ✕ in case it cancels something.", behaviour: { readsHelp: true } },
   { id: "lost", label: "Lost user", brief: "When unsure, goes back to the first tab or presses Back, then tries to find the way again.", behaviour: { back: true } },
   { id: "skimmer", label: "Skimmer", brief: "Reads only bold text and button labels.", behaviour: { skim: true } },
-  { id: "chaos", label: "Chaos tester", brief: "Double-taps, backs out of dialogs halfway, reloads mid-action, rotates the phone, types odd things (empty, very long, emoji, negative numbers).", behaviour: { chaos: true, doubleTap: true, back: true, reload: true, oddInput: true, rotate: true } },
+  { id: "chaos", label: "Chaos tester", brief: "Double-taps, backs out of dialogs halfway, reloads mid-action, rotates the phone, types odd things (empty, very long, emoji, negative numbers).", pauseMs: 100, behaviour: { chaos: true, doubleTap: true, back: true, reload: true, oddInput: true, rotate: true } },
   { id: "large-text", label: "Large text (200%)", brief: "Uses the phone's largest text size. Needs labels that wrap, not cut off, and buttons still reachable.", fontScale: 2 },
   { id: "screen-reader", label: "Screen-reader user", brief: "Can't see the screen; hears controls in order. Needs every button named, and the next step early in reading order.", checks: { thumb: false } },
   { id: "one-handed", label: "One-handed on a big phone", brief: "Holds a big phone in one hand; can only reach the lower half comfortably.", viewport: { width: 430, height: 932 }, checks: { thumb: "strict" } },

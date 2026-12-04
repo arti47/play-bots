@@ -330,7 +330,7 @@ All optional. `tasks` is the only thing needed to run.
 `blocked` (fail): the primary action, or the control a task taps, has something else on top of
 its centre (a tour bubble, a docked card, a toast). Large text = the root font size (rem layouts
 grow, px text doesn't). Reading level counts prose only (paragraphs of 6+ words, 30+ words in all).
-A screen whose heading or dialog title is a question is exempt from `no-primary`. The current tab/mode (`aria-current`, `aria-selected`) is never the primary. A control a task needs that is missing right after the persona's own disturbance (reload, back, rotate) is `lost-place` (warn), not `stall`.
+A screen whose heading or dialog title is a question is exempt from `no-primary`. The current tab/mode (`aria-current`, `aria-selected`) is never the primary. A control a task needs that is missing or covered within two taps of the persona's own disturbance (reload, back, rotate) is `lost-place` (warn), not `stall`. Before each tap the persona pauses `pauseMs` (default 350; impatient 120, chaos 100) — a bot otherwise taps faster than any person, and apps rightly ignore some instant taps (ghost-tap guards). The header / nav is not a cover (content scrolls under it).
 
 Personas scale budgets (`tapsFactor`, `secondsFactor`) and strictness (reading grade, max choices,
 thumb reach, target size, jargon). Rage taps count only taps that changed nothing. Headings are not

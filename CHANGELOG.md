@@ -28,7 +28,7 @@
   `u.sees(label)` to branch on what is on screen; large text as the root font size (how phones
   and browsers scale text) instead of page zoom; reading level from prose only; a question's equal
   answers are not "no primary"; controls inside a closed `<details>` are not on screen; colours
-  from `color-mix()` are read correctly; unlabelled findings name the element's class; the current tab or mode (`aria-current` / `aria-selected`) is not a next step; a control missing right after the persona's own reload / going back is `lost-place` (warn), not a stall.
+  from `color-mix()` are read correctly; unlabelled findings name the element's class; the current tab or mode (`aria-current` / `aria-selected`) is not a next step; a control missing (or covered) within two taps of the persona's own reload / going back is `lost-place` (warn), not a stall; each persona pauses before a tap like a person (`pauseMs`, 350 ms; impatient 120, chaos 100); page chrome (header, nav) is not a cover; `find` scrolls instantly and sideways too.
 - Contract: additive (`ux` block); adapters without it run as before (`play-bots ux` says how to add one).
 
 ## 1.2.0 — 2026-11-30
