@@ -5,6 +5,7 @@
 - A button filled with a gradient (background-image) counts as filled — main buttons painted that way were read as plain, so screens wrongly showed "no clear next step".
 - The attention check no longer flags a result (the adapter's `ux.result`) for catching the eye — showing it is the point.
 - A game word counts as explained when it sits inside an explained element ("+D6" in a tap-to-explain tag), not only when it is the whole text. Tappable words inside a sentence are exempt from the tap-target size (as WCAG 2.5.8 exempts inline targets).
+- A scrollable strip (overflow auto/scroll) is not a cut-off label; only clipped text is.
 - Phone personas tap with touch events (`touchscreen.tap`), desktop personas click — ghost-tap guards in apps usually apply to touch only.
 - `ux.accept` now also covers findings the run itself adds (lost place, screen-reader order, rage taps, interruptions…), not only the per-screen checks.
 - Tappable words inside a sentence are not counted as the screen's choices or next step.
