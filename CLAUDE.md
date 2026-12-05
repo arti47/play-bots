@@ -37,12 +37,12 @@ Never copy `core/` or `lib/` into the game project (§10).
 
 ## 0b. A project already has play-bots and asks for the UX bots (1.3.0+)
 
-Message the owner can paste into that project's session: *"play-bots 1.3.0 adds UX bots. Upgrade
+Message the owner can paste into that project's session: *"play-bots 1.3.1 adds UX bots. Upgrade
 play-bots and turn them on for this game."* Then, in that project:
 
 1. **Upgrade.** Pin ends in `#main`: nothing to do (`play-bots latest` runs before every test /
    bot run); or `npm run bots:update` to move the lock. Pinned to a tag: `npx --yes
-   github:arti47/play-bots init --update && npm install` (needs the `v1.3.0` tag — §10 step 6).
+   github:arti47/play-bots init --update && npm install` (needs the `v1.3.1` tag — §10 step 6).
    `init --update` adds the `bots:ux` / `bots:ux:all` scripts, the `ux-stranger` agent and the
    `.gitignore` line, and refreshes the project skill. The adapter is never touched.
 2. **Activate.** Add a `ux` block to the adapter (§6.2): the 4–8 things a newcomer does, each by
@@ -542,7 +542,7 @@ A new behaviour gets a check here. A contract change also gets a check in coin-q
 | Project | Adapter | Pin | Notes |
 |---|---|---|---|
 | `arti47/dragonbane-player` | `bots/adapters/dragonbane/` (`index.js`, `flows.js`, `referee.js`, `tabs.js`, `drive.js`, `ux.js` — the first UX adapter: 6 tasks, `firstLaunch`) | `main`, **automatic** (since 2026-11-28; was `v1.0.0`): `play-bots latest` (its `pretest` / `prebots` / `prebots:quick`) installs the newest `main` before every `npm test` / bot run, so **a push to `main` here reaches it at once** | 13 modes (`solo`; `p2–p4-gm`, `p2–p4-co`; the same six with `-tabs`). Quick set = 7 one-device modes + `p3-gm-tabs`, run inside its `npm test`. Its tests also require `play-bots/core/fakefire/*` (fakefire spec) and `play-bots/lib/run` (bots spec), and its `tests/serve.js` routes the hub. |
-| `arti47/dune-player` (Imperium Player) | `bots/adapters/imperium/` (`index.js`, `flows.js`, `referee.js`; `bots/package.json` = CommonJS, the app is ESM) | `v1.2.0` tag (no `ux` block yet — §0b once `v1.3.0` is tagged) | 7 modes (`solo`; `p2-gm`, `p3-gm`, `p2-co`, `p3-co`; `p2-gm-tabs`, `p3-co-tabs`). Quick set = all 7. Uses the **modular** SDK (Firebase v10). Rules inventory 71 rules + 23 mutants (all caught); its coverage line is the reference example. The app has a real *This device only* setting the one-device modes switch on. |
+| `arti47/dune-player` (Imperium Player) | `bots/adapters/imperium/` (`index.js`, `flows.js`, `referee.js`; `bots/package.json` = CommonJS, the app is ESM) | `v1.2.0` tag (no `ux` block yet — §0b once `v1.3.1` is tagged) | 7 modes (`solo`; `p2-gm`, `p3-gm`, `p2-co`, `p3-co`; `p2-gm-tabs`, `p3-co-tabs`). Quick set = all 7. Uses the **modular** SDK (Firebase v10). Rules inventory 71 rules + 23 mutants (all caught); its coverage line is the reference example. The app has a real *This device only* setting the one-device modes switch on. |
 
 Add a row when a project starts using play-bots. Before a major release, check every row.
 
