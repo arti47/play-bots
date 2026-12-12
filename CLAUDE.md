@@ -151,7 +151,7 @@ were first built), then when the bots were lifted into this repo.
 | `lib/init.js` | `play-bots init` — set up / update a project (§9). |
 | `lib/latest.js` | `play-bots latest` — on a `#main` pin, install the newest main into `node_modules` (`--no-save`) before a test or bot run; no network → keep the installed copy; `PLAY_BOTS_LATEST=0` skips. Exports `main(argv, {root})`. |
 | `core/index.js` | Library exports (`runAll`, `Screen`, `fakefire`, `report`, `run/drive/init` …). |
-| `core/env.js` | Static server (routes `/__fakefire/*` to the hubs), Chromium resolution (`CHROMIUM_BIN` → Playwright's → any `chromium-*/chrome-linux{,64}/chrome` under `PLAYWRIGHT_BROWSERS_PATH` or `/opt/pw-browsers`), seeded `Math.random` for pages. |
+| `core/env.js` | Static server (routes `/__fakefire/*` to the hubs; `override(path, fn)` rewrites one file as it is sent — the UX update check's "new version"), Chromium resolution (`CHROMIUM_BIN` → Playwright's → any `chromium-*/chrome-linux{,64}/chrome` under `PLAYWRIGHT_BROWSERS_PATH` or `/opt/pw-browsers`), seeded `Math.random` for pages. |
 | `core/runner.js` | Devices, seats, styles, `makeContext` (the ctx API, §6), `runMode`, `runAll`, finding types. |
 | `core/screen.js` | `Screen`: tap / type / check / choose / read / all / has / count / waitFor / closeDialogs / toasts / shot through the screen map. |
 | `core/styles.js` | The four play styles: intent weights, push chance, rest threshold, chaos rate. |
@@ -323,7 +323,9 @@ All optional. `tasks` is the only thing needed to run.
   screens for the play bots) is **not** applied: every UX task starts as a first launch.
 - `level(personaLevel)` → init script mapping "new" / "some" / "veteran" to the app's help level;
   `initScript`; `variants: { a: script, b: script }` for A/B.
-- `undo: [{ id, what, mistake: async (u), undo: [labels] }]`; `update: { sw, prompt }`;
+- `undo: [{ id, what, mistake: async (u), undo: [labels] }]`; `update: { sw, prompt }` (the new
+  version is served by the static server's `override`, since 1.3.2 — Chromium's service-worker update
+  fetch never passes through a browser route, so the 1.3.0–1.3.1 routed check could not pass);
   `screens: [names]` (unvisited ones are noted); `quiz: [{ q, answer: pageFnSource }]`;
   `strangerGoals: [text]`.
 
@@ -512,7 +514,7 @@ code (step 2 below). Work in progress goes on a branch, not `main`.
 
 ## 11. Self-test (`npm test` → `test/run.js`)
 
-`npm install` first; it needs a Chromium (§4 `env.js`). There are 63 checks:
+`npm install` first; it needs a Chromium (§4 `env.js`). There are 65 checks:
 - **Data model:** empty objects dropped, arrays, sparse keys, SDK validation throws, null prunes.
 - **Rules:** own entry yes, others' no, GM-only node, no auth means no read.
 - **Write order:** an early write is held, then applied in order; a held write's promise waits; a read waits for earlier writes.
@@ -528,7 +530,8 @@ code (step 2 below). Work in progress goes on a branch, not `main`.
 - **UX bots:** a result dialog with only ✕ is a dead end + dialog-no-forward; with a Continue
   button it passes; a main action under a bubble is blocked; jargon; choice overload; a question's
   answers aren't "no primary"; closed `<details>` contents are off screen; `color-mix()` colours; ease; persona sets; the demo's tasks pass for a newbie
-  and at 200% text and the report is written.
+  and at 200% text and the report is written; the update check sees an app's prompt after a server-served
+  new service worker, and still reports an app that never prompts.
 - **init:** the pin, the scripts (incl. `bots:ux`), the starter adapter, both agents, the skill and `.gitignore`;
   `--update` leaves the adapter alone; the starter adapter plays an app straight away.
 - **Driver:** `new`, `do` plus an adapter verb, state carried between calls.
@@ -543,6 +546,7 @@ A new behaviour gets a check here. A contract change also gets a check in coin-q
 |---|---|---|---|
 | `arti47/dragonbane-player` | `bots/adapters/dragonbane/` (`index.js`, `flows.js`, `referee.js`, `tabs.js`, `drive.js`, `ux.js` — the first UX adapter: 6 tasks, `firstLaunch`) | `main`, **automatic** (since 2026-11-28; was `v1.0.0`): `play-bots latest` (its `pretest` / `prebots` / `prebots:quick`) installs the newest `main` before every `npm test` / bot run, so **a push to `main` here reaches it at once** | 13 modes (`solo`; `p2–p4-gm`, `p2–p4-co`; the same six with `-tabs`). Quick set = 7 one-device modes + `p3-gm-tabs`, run inside its `npm test`. Its tests also require `play-bots/core/fakefire/*` (fakefire spec) and `play-bots/lib/run` (bots spec), and its `tests/serve.js` routes the hub. |
 | `arti47/dune-player` (Imperium Player) | `bots/adapters/imperium/` (`index.js`, `flows.js`, `referee.js`; `bots/package.json` = CommonJS, the app is ESM) | `v1.2.0` tag (no `ux` block yet — §0b once `v1.3.1` is tagged) | 7 modes (`solo`; `p2-gm`, `p3-gm`, `p2-co`, `p3-co`; `p2-gm-tabs`, `p3-co-tabs`). Quick set = all 7. Uses the **modular** SDK (Firebase v10). Rules inventory 71 rules + 23 mutants (all caught); its coverage line is the reference example. The app has a real *This device only* setting the one-device modes switch on. |
+| `arti47/bladerunner-player` (Blade Runner Player) | `bots/adapters/blade-runner/` (`index.js`, `flows.js`, `referee.js`, `tour*.js`, `ux.js` — 7 tasks, `firstLaunch`, `level` → Rookie/Veteran; `bots/package.json` = CommonJS, the app is ESM) | `v1.3.1` tag (moves to `v1.3.2` once tagged) | 4 modes (`solo`, `p2-table`; tours `tour-human`, `tour-replicant` outside the quick set). Quick set = `solo` + `p2-table`. Uses the **modular** SDK but plays local-only (`blockRoutes` keeps the live Firebase project out). Its `ux.accept` carries `no-update-prompt` until it pins 1.3.2. |
 
 Add a row when a project starts using play-bots. Before a major release, check every row.
 

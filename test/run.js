@@ -154,6 +154,18 @@ const quietly = async (fn) => { const log = console.log; console.log = () => {};
     ok("ux: the demo's tasks pass for a newbie and at 200% text", code === 0 && R.runs.length === 4 && R.runs.every((r) => r.metrics.done), R.runs.map((r) => r.id + ":" + r.findings.filter((f) => f.sev === "fail").map((f) => f.kind + " " + f.detail).join(";")).join(" | "));
     ok("ux: the report, interruptions and shots are written", /Stuck points|Personas/.test(fs.readFileSync(path.join(out, "index.html"), "utf8")) && R.interrupts.length >= 3 && fs.readdirSync(path.join(out, "shots")).length > 4);
     fs.rmSync(path.join(DEMO, "bots/reports/ux-history.json"), { force: true });
+    // The update check: a "new version" served by the static server reaches the browser's own
+    // service-worker update check (a browser route never did — 1.3.1 reported no prompt for every app).
+    const swApp = (prompt) => { const d = fs.mkdtempSync(path.join(os.tmpdir(), "pb-sw-")); fs.writeFileSync(path.join(d, "sw.js"), "self.addEventListener('install', () => {}); self.addEventListener('activate', (e) => e.waitUntil(self.clients.claim()));"); fs.writeFileSync(path.join(d, "index.html"), `<!doctype html><title>sw</title><script>navigator.serviceWorker.register("sw.js").then((r) => r.addEventListener("updatefound", () => { const w = r.installing; w.addEventListener("statechange", () => { if (w.state === "installed" && navigator.serviceWorker.controller && ${prompt}) document.body.insertAdjacentHTML("beforeend", '<div class="upd">A new version — reload</div>'); }); }));</script>`); return d; };
+    const { serve: serveApp, launch: launchB } = require("../core/env");
+    const upB = await launchB();
+    for (const [prompt, want, name] of [[true, true, "ux: the update check serves a new service worker and sees the app's prompt"], [false, false, "ux: an app that never prompts is still reported (no false pass)"]]) {
+      const dir = swApp(prompt); const srv = await serveApp(dir);
+      const r = await ux.updateCheck({ browser: upB, url: srv.url, override: srv.override, adapter: { modes: ["solo"], ux: { update: { sw: "sw.js", prompt: ".upd" } } }, outDir: out });
+      ok(name, !!r && r.ok === want, JSON.stringify(r));
+      srv.server.close(); fs.rmSync(dir, { recursive: true, force: true });
+    }
+    await upB.close();
   }
 
   // ---- init on a fresh project ----

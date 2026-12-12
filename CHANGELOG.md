@@ -2,6 +2,17 @@
 
 ## Unreleased (on `main`)
 
+## 1.3.2 — 2026-12-12
+
+- **The app-update check works.** It faked a deploy by intercepting `service-worker.js` with a
+  browser route, but Chromium's service-worker update check is fetched by the browser itself and
+  never passes through page/context routes — so no new version was ever served and every app was
+  reported with "no update prompt", whatever it did. The new version is now served by the static
+  server: `serve(root)` returns `override(path, fn)`, which rewrites one file as it is sent, and
+  the update check uses it. Found by blade-runner-player, whose prompt works (its own test serves a
+  changed file) but always failed the check.
+- `lib/ux.js` exports `updateCheck` (used by the self-test).
+
 ## 1.3.1 — 2026-12-05
 
 Accuracy fixes to the UX bots (fewer false warnings):
