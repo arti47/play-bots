@@ -38,6 +38,16 @@ const KINDS = {
   a11y: ["warn", "Accessibility problem (axe)"],
   "visual-change": ["note", "The screen looks different from the last accepted picture"],
   storage: ["note", "Saved data is large"],
+  "label-not-in-name": ["warn", "A control's name doesn't contain the words it shows (voice control can't find it by what it says)"],
+  "not-keyboard": ["fail", "A control can't be reached with the keyboard"],
+  "far-by-keyboard": ["warn", "The next step takes many Tab presses to reach"],
+  "no-focus-ring": ["warn", "The control with keyboard focus doesn't look any different"],
+  "off-book": ["warn", "A word the rulebook doesn't use (it has its own word for this)"],
+  "not-easier": ["warn", "Doing the task again took more taps than the first time"],
+  "still-needs-help": ["warn", "Help was still needed the third time"],
+  "repeat-stall": ["warn", "Doing the task again, the same steps didn't work (the app reopened somewhere else, or something was used up)"],
+  "lost-work": ["fail", "An interruption lost saved data"],
+  "not-recovered": ["warn", "After an interruption the task couldn't be finished"],
   confusion: ["warn", "The AI player answered a question about the game wrong (the app didn't teach it)"],
 };
 const WEIGHT = { fail: 25, warn: 8, note: 2 };
@@ -90,6 +100,19 @@ function checkScreen(snap, persona, ux = {}, ctx = {}) {
   if (cut.length) add("cut-off", cut.slice(0, 5).map((c) => c.label).join(" · "));
   const unl = snap.controls.filter((c) => !c.label && !c.field && c.onScreen !== false);
   if (unl.length) add("unlabelled", `${unl.length} control(s): ${unl.slice(0, 4).map((c) => `<${c.tag}${c.cls ? "." + c.cls : ""}> at ${c.x},${c.y}`).join(" · ")}`);
+  // Voice control: you say what you see ("tap Roll"); the control's name must contain those words (WCAG 2.5.3).
+  if (C.voice) {
+    const W = (t) => (String(t).toLowerCase().match(/[a-zà-ÿ]{2,}/g) || []);
+    const bad = acts.filter((c) => c.named && c.seen && W(c.seen).length && W(c.seen).some((w) => !W(c.label).includes(w)));
+    if (bad.length) add("label-not-in-name", bad.slice(0, 5).map((c) => `shows "${c.seen.slice(0, 30)}", named "${c.label.slice(0, 40)}"`).join(" · "));
+  }
+  // The rulebook's own words: ux.terms [{ use, not: [words the rulebook doesn't use for it] }].
+  if (ux.terms && ux.terms.length) {
+    const text = " " + snap.text.toLowerCase() + " ";
+    const tok = (w) => new RegExp("(^|[^a-z])" + esc(w.toLowerCase()) + "([^a-z]|$)", "i");
+    const hits = []; for (const t of ux.terms) for (const w of t.not || []) if (tok(w).test(text)) hits.push(`"${w}" — the rulebook says "${t.use}"`);
+    if (hits.length) add("off-book", hits.slice(0, 6).join(" · "));
+  }
   if (snap.overflowX) add("overflow", `Page is wider than ${snap.W}px`);
   if (snap.storage > (ux.storageBudget || 3e6)) add("storage", `${Math.round(snap.storage / 1024)} KB in local storage`);
   return out.filter((f) => !(ux.accept || []).some((a) => (a.kind || a) === f.kind && (!a.screen || new RegExp(a.screen, "i").test(f.screen))));

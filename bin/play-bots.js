@@ -7,6 +7,7 @@
      play-bots health [options]                                 old saves, a new version mid-game, many sessions, speed + offline (play-bots health --help)
      play-bots rules [options]                                  dice fairness, rulebook examples, edge values, random states, planted number changes (play-bots rules --help)
     play-bots ui [options]                                     approved pictures of every screen, odd screens, longer text, consistency (play-bots ui --help)
+    play-bots trends [--strict]                                every check's numbers over time, from bots/history/ (play-bots trends --help)
      play-bots drive <step> …                                   the AI player's one-beat-at-a-time driver (play-bots drive help)
      play-bots ux [options]                                     the UX bots: personas play your tasks; where do people get stuck? (play-bots ux help)
      play-bots ux drive <step> …                                the AI stranger's screen-only driver (play-bots ux drive help)
@@ -66,6 +67,7 @@ async function main() {
   if (cmd === "health") return require("../lib/health").main(rest);
   if (cmd === "rules") return require("../lib/rules").main(rest);
   if (cmd === "ui") return require("../lib/ui").main(rest);
+  if (cmd === "trends") return require("../lib/trends").main(rest);
   if (cmd === "drive") return require("../lib/drive").main(rest);
   if (cmd === "ux") return require("../lib/ux").main(rest);
   if (cmd === "init") return require("../lib/init").main(rest);

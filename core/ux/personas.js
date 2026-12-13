@@ -45,6 +45,8 @@ const LIST = [
   { id: "tablet", label: "Tablet, landscape", brief: "A tablet held sideways.", viewport: { width: 1024, height: 768 }, checks: { thumb: false } },
   { id: "colour-blind", label: "Colour-blind (red–green)", brief: "Can't tell red from green. Success and failure must not be shown by colour alone.", filter: FILTERS.deuteranopia },
   { id: "low-light", label: "Dim room, low brightness", brief: "Plays at night with the screen dimmed. Low-contrast text disappears.", filter: FILTERS.lowLight },
+  { id: "keyboard", label: "Keyboard only", brief: "Uses a keyboard, no mouse or touch: Tab to move, Enter to press, Escape to close. Needs every control reachable and the focus always visible.", viewport: { width: 1280, height: 800 }, keyboard: true, checks: { thumb: false } },
+  { id: "voice", label: "Voice control", brief: "Says what a button shows (\"tap Roll\"). Needs every control's name to contain the words it shows.", checks: { voice: true } },
   { id: "bad-network", label: "Bad network", brief: "On a train: slow and dropping connection.", network: "slow" },
 ].map(base);
 

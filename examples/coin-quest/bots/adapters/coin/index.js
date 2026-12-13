@@ -106,6 +106,8 @@ module.exports = {
         async run(u) { for (let i = 0; i < 3; i++) await u.tap("Roll", { result: true }); await u.expect("[data-bot=log-entry]", "The story shows the rolls"); } },
     ],
     jargon: [{ word: "d20", plain: "a twenty-sided die" }],
+    // The rulebook's own words: what the app must not call them.
+    terms: [{ use: "skill", not: ["ability score"] }, { use: "story", not: ["quest log"] }],
     result: "[data-bot=roll-result]",
     screens: ["Coin Quest"],
     quiz: [{ q: "What number do you need to roll to succeed?", answer: "() => 'equal or under ' + document.getElementById('skill').textContent" }],

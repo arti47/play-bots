@@ -51,7 +51,7 @@ module.exports = `
         let prom = Math.sqrt(area) * (filled ? 1.8 + sat(bg) : 1) * (fw >= 600 ? 1.15 : 1) * (fs / 14);
         if (e.disabled || e.getAttribute("aria-disabled") === "true") prom *= 0.3;
         const lab = label(e);
-        return { i, label: lab.slice(0, 80), tag: e.tagName.toLowerCase(), cls: String(e.className && e.className.baseVal != null ? e.className.baseVal : e.className || "").trim().split(/\\s+/).slice(0, 2).join("."), role: e.getAttribute("role") || "", x: Math.round(r.left), y: Math.round(r.top), w: Math.round(r.width), h: Math.round(r.height),
+        return { i, label: lab.slice(0, 80), seen: (e.innerText || e.value || "").replace(/\\s+/g, " ").trim().slice(0, 80), named: !!(e.getAttribute("aria-label") || e.getAttribute("aria-labelledby")), tag: e.tagName.toLowerCase(), cls: String(e.className && e.className.baseVal != null ? e.className.baseVal : e.className || "").trim().split(/\\s+/).slice(0, 2).join("."), role: e.getAttribute("role") || "", x: Math.round(r.left), y: Math.round(r.top), w: Math.round(r.width), h: Math.round(r.height),
           disabled: !!e.disabled || e.getAttribute("aria-disabled") === "true", filled, prom: Math.round(prom), nav: inNav(e), current: e.getAttribute("aria-current") != null && e.getAttribute("aria-current") !== "false" || e.getAttribute("aria-selected") === "true", help: isHelp(e), close: CLOSE.test(lab) || /close|dismiss/i.test(e.getAttribute("aria-label") || ""),
           field: /^(INPUT|SELECT|TEXTAREA)$/.test(e.tagName), inline: s.display === "inline" && !!(e.parentElement && (e.parentElement.innerText || "").trim().length > (lab.length + 3)), cut: !/^(INPUT|SELECT|TEXTAREA)$/.test(e.tagName) && (e.scrollWidth > e.clientWidth + 2 || e.scrollHeight > e.clientHeight + 4) && /hidden|clip/.test(s.overflowX + s.overflowY) && !/auto|scroll/.test(s.overflowX + s.overflowY), contrast: +contrast(fg, filled ? bg : under).toFixed(2), onScreen: r.bottom > 0 && r.top < H && r.right > 0 && r.left < W, covered: coveredBy(e, r) };
       });
@@ -86,7 +86,7 @@ module.exports = `
     settle(quietMs = 160, maxMs = 3000) { return new Promise((res) => { const t0 = performance.now(); let last = t0; const mo = new MutationObserver(() => { last = performance.now(); }); mo.observe(document.documentElement, { subtree: true, childList: true, attributes: true, characterData: true }); const tick = () => { const n = performance.now(); if (n - last >= quietMs || n - t0 >= maxMs) { mo.disconnect(); res(Math.round(last - t0)); } else setTimeout(tick, 40); }; setTimeout(tick, 40); }); },
     // Press the visible control best matching a label (top dialog first). Returns its box, or null.
     // Is a control with this label visible (top dialog first)? For tasks that branch on what's on screen.
-    sees(text) { const want = String(text).toLowerCase(); return [...document.querySelectorAll(CTRL)].some((e) => vis(e) && !e.disabled && label(e).toLowerCase().includes(want)); },
+    sees(text) { const want = String(text).toLowerCase(); return [...document.querySelectorAll(CTRL)].some((e) => vis(e) && !e.disabled && (label(e).toLowerCase().includes(want) || (e.innerText || "").toLowerCase().includes(want))); },
     find(text, opts) {
       opts = opts || {};
       const want = String(text).toLowerCase();
@@ -94,7 +94,9 @@ module.exports = `
       const roots = opts.anywhere ? [document] : [dialogs[dialogs.length - 1], document].filter(Boolean);
       for (const root of roots) {
         const cs = [...root.querySelectorAll(CTRL)].filter((e) => vis(e) && !e.disabled);
-        const hit = cs.find((e) => label(e).toLowerCase() === want) || cs.find((e) => label(e).toLowerCase().startsWith(want)) || cs.find((e) => label(e).toLowerCase().includes(want));
+        // By its name, or by the words it shows (a person taps what they see, even when its name says otherwise).
+        const seen = (e) => (e.innerText || e.value || "").replace(/\\s+/g, " ").trim().toLowerCase();
+        const hit = cs.find((e) => label(e).toLowerCase() === want) || cs.find((e) => seen(e) === want) || cs.find((e) => label(e).toLowerCase().startsWith(want)) || cs.find((e) => seen(e).startsWith(want)) || cs.find((e) => label(e).toLowerCase().includes(want)) || cs.find((e) => seen(e).includes(want));
         if (hit) { hit.scrollIntoView({ block: "center", inline: "center", behavior: "instant" }); const r = hit.getBoundingClientRect(); return { x: Math.round(r.left + r.width / 2), y: Math.round(r.top + r.height / 2), label: label(hit).slice(0, 60), covered: coveredBy(hit, r) }; }
       }
       return null;
