@@ -35,6 +35,10 @@ description: How this project's play bots work (play-bots {{VERSION}}, adapter b
   rules). Failures are replayed with pictures (flaky or real); real ones are saved to
   `bots/regressions.json` and replayed by quick runs. Commit `bots/saves/`,
   `bots/regressions.json`, `bots/history/`.
+- **Rules checks:** `npm run bots:rules` — dice fairness through the Roll button, the rulebook's
+  worked examples and edge values with set dice (the adapter's `rulebook.setDice` hook), random
+  characters checked against the rules, planted changes to the data numbers. Write the checks from
+  the rulebook, not from the app's code; cite the page in `adapter.rules`.
 - **Update play-bots:** `npx --yes github:arti47/play-bots init --update` (moves the version pin
   to the latest release and refreshes the agent and this skill; your adapter is never touched),
   then `npm install` and `npm run bots:quick`. A project on play-bots' `main` (pin ends in `#main`)

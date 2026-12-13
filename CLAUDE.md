@@ -105,6 +105,10 @@ offline work. `run --chaos` adds hold-ups, wrong clocks, phones dropping offline
 probing the security rules. Every failing mode is replayed with pictures (flaky or real), and real
 failures are saved as regression tests that quick runs replay.
 
+**Rules checks (1.5.0).** `play-bots rules` checks the game against its rulebook through the
+screen: dice fairness over many real rolls, the book's worked examples and edge values with set
+dice, random characters checked against the rules, and planted changes to the game's data numbers.
+
 **Install / update.** `npx --yes github:arti47/play-bots init` sets up any project. A Claude Code
 plugin in this repo gives `/play-bots:install` and `/play-bots:port` in every project.
 
@@ -134,7 +138,7 @@ were first built), then when the bots were lifted into this repo.
 | Where it lives | **One place:** this public repo, `arti47/play-bots`. Projects install it as a **GitHub dev dependency** — no npm publishing. Default: **pinned to a release tag**. A project may instead **follow `main`** (`init --main`, script `bots:update`): the owner chose this for dragonbane-player on 2026-11-28. |
 | Install command | **Both:** a terminal command (`npx --yes github:arti47/play-bots init`) and a **Claude Code plugin** (`/play-bots:install`, `/play-bots:port`). |
 | Visibility | Public repository. |
-| Functionality / rules / UI / UX upgrade (2026-12-13) | Owner picked **all 24** proposed checks, delivered in four stages, each a release then turned on for Dragonbane: **1 functionality** (explore, old saves, update mid-game, long sessions, harder sync, speed, bugs → tests, flaky re-run, replays) — done in 1.4.0; **2 rules** (rules table with pages, dice fairness, random-state testing, rulebook examples, edge values, data mutants); **3 UI** (approved screenshots, longer-text stress, consistency, odd screens); **4 UX** (learning curve, interruption recovery, keyboard/voice, rulebook words, trends). **Trend history and approved screenshots are committed in each game's repo** (`bots/history/`, `bots/saves/`, `bots/regressions.json`), not kept only on the machine. A flaky failure (passes on replay) is reported, not failed. |
+| Functionality / rules / UI / UX upgrade (2026-12-13) | Owner picked **all 24** proposed checks, delivered in four stages, each a release then turned on for Dragonbane: **1 functionality** (explore, old saves, update mid-game, long sessions, harder sync, speed, bugs → tests, flaky re-run, replays) — done in 1.4.0; **2 rules** (rules table with pages, dice fairness, random-state testing, rulebook examples, edge values, data mutants); **3 UI** (approved screenshots, longer-text stress, consistency, odd screens); **4 UX** (learning curve, interruption recovery, keyboard/voice, rulebook words, trends). **Trend history and approved screenshots are committed in each game's repo** (`bots/history/`, `bots/saves/`, `bots/regressions.json`), not kept only on the machine. A flaky failure (passes on replay) is reported, not failed. Stage 2 (1.5.0): **the bots still play through the screen; each game adds one dice hook** (`rulebook.setDice`, sets the next dice) for worked examples and edge values; dice fairness runs on demand through the Roll button (not on every test). **Sources are cited by chapter now, pages later** (when the rulebook can be checked); the coverage report lists rules without a page. |
 | Licence | **None, by the owner's choice** (2026-11-28). The repo is public for easy installs; it is for the owner's own projects. Do not add a licence unless the owner asks. |
 
 ---
@@ -144,9 +148,10 @@ were first built), then when the bots were lifted into this repo.
 | Path | What it is |
 |---|---|
 | `package.json` | name `play-bots`, `version` (the release), `bin.play-bots`, `main: core/index.js`, dependency `playwright-core`, `files` list (what installs into projects). **No `exports` field** — projects deep-require `play-bots/core/...` and `play-bots/lib/...`. |
-| `bin/play-bots.js` | CLI dispatcher: `init`, `run`, `explore`, `health`, `drive`, `ux`, `mutate`, `latest`, `doctor`, `version`, help. |
+| `bin/play-bots.js` | CLI dispatcher: `init`, `run`, `explore`, `health`, `rules`, `drive`, `ux`, `mutate`, `latest`, `doctor`, `version`, help. |
 | `lib/explore.js` | `play-bots explore` (§6.3): random walks over the real screen, the screen map (fewest taps), findings, `--regressions`. Exports `main`, `walk`, `depths`. |
 | `lib/health.js` | `play-bots health` (§6.3): saves (+ `health save`), update mid-game, soak, speed + offline; history. Exports `main`, `lost`. |
+| `lib/rules.js` | `play-bots rules` (§6.4): dice fairness (`fit` χ², `rate` z-test), cases with set dice, random states, data mutants (`dataMutants`). Exports `main`, `fit`, `rate`, `chiCrit`, `dataMutants`. |
 | `lib/regress.js` | `bots/regressions.json`: `load`, `add(root, "run" \| "explore", entry)`, `forget(root, id)`. |
 | `lib/page.js` | Shared HTML bits for the explore / health reports (`frame`, `card`, `trail`). |
 | `lib/ux.js` | `play-bots ux` (§6.2): personas play `ux.tasks`, per-tap checks, budgets, interruptions, undo, update check, axe, baselines, A/B, `replay` / `--shrink`, `stuck`, `install-stuck`, `compare`. Exports `main`, `playTask`. |
@@ -184,6 +189,7 @@ were first built), then when the bots were lifted into this repo.
 | `skills/install/SKILL.md`, `skills/port/SKILL.md` | Plugin skills → `/play-bots:install`, `/play-bots:port`. |
 | `examples/coin-quest/` | A tiny demo game + the smallest complete adapter (solo + a phone each, referee, invariant, drive hooks). Used by the self-test. |
 | `test/run.js` | Self-test (`npm test`, §11). |
+| `test/rulescheck.js` | The rules checks' self-test (statistics, the demo's rulebook block, planted rules bugs), called from `run.js`. |
 | `test/functional.js` | The functionality checks' self-test (explore, health, chaos, re-run / regressions), called from `run.js`. |
 | `README.md` | User-facing: install, run, phone each, porting, AI player. Keep it in step with this file. |
 | `CHANGELOG.md` | One entry per release. |
@@ -234,6 +240,7 @@ Several adapters in one project → `--game <name>` (or `BOTS_GAME` for drive).
 | `mutants` | | Planted bugs for `play-bots mutate` (§6.1): `[{ id, rule, file, find, replace, modes? }]`. |
 | `explore` | | §6.3: `{ avoid: [regex], screens: [names], maxTaps, slowMs, text: [strings], accept: [{ kind, screen? }] }`. |
 | `health` | | §6.3: `{ mode, sessions, saves: dir, check: pageFnSource → [problems], updateAtStep, update: { sw }, budgets: { loadMs, bytes, requests, storageBytes } }`. |
+| `rulebook` | | §6.4: `{ mode, setDice: pageFnSource(list), setup(u), dice: [...], cases: [...], random: [...], data: [...] }`. |
 | `regressionsInQuick` | | How many saved regressions a quick run replays (default 5, newest). |
 | `network(mode).public` | | Regexes of data paths meant to be open to anyone signed in (the `--chaos` stranger skips them). |
 
@@ -400,6 +407,33 @@ networks, and every bug turned into a test.
   fail → the replay result replaces it (`confirmed`). Not on `--quick` or `--seed` runs, a real
   failure → `regressions.json` `run` (`{ id, key: mode@seed, mode, seed, opts: { sessions, chaos? }, found, added, lastSeen? }`).
 
+### 6.4 Rules checks (since 1.5.0) — `adapter.rulebook`
+
+**Why:** the referee checks only what flows happen to do, with whatever dice come up. The owner
+asked for checks any game gets (2026-12-13): dice fairness, the book's own examples, edge values,
+random characters, and proof that changed numbers are noticed. Decisions: screen only plus one dice
+hook; chapter citations now, pages later.
+
+- Each check runs on a **fresh page** in `rulebook.mode` (default: the first non-network quick mode,
+  seed 5000; `initScript` applied), after `rulebook.setup(u)`. `u` = `{ page, screen, tap, type,
+  choose, check, read, all, has, waitFor, closeDialogs, eval, wait, dice(list), go(route) }`; `tap`
+  and friends throw when a control is missing (the check is reported as not run). `u.dice(list)`
+  evaluates `rulebook.setDice` with `[[sides, value], …]`.
+- **dice:** `{ id, rule, prepare?, roll(u) → reading, from?, value?(reading), rolls?, expect }`.
+  `expect.faces` / `expect.dist` → χ² goodness of fit, limit by Wilson–Hilferty at p = 0.001, plus
+  "a face expected 8+ times never came up" (both fail). `expect.p(reading)` + `expect.hit(reading)` →
+  binomial z, |z| > 3.29 fails. Default 600 rolls (`--rolls`). `from: id` reuses that check's readings.
+- **cases:** `{ id, rule, kind: "example" | "edge", cite, dice?, setup?(u), run(u) → reading,
+  expect(reading) → [problems] }`. A thrown error = "couldn't play" (fail).
+- **random:** `{ id, rule, rules?, count?, make(u) → reading, check(reading) → [problems] }`; a new
+  page every 25; each distinct problem (numbers folded) reported once with a picture.
+- **data:** `{ file, pattern, count? }` — regex over the file as served from `appRoot`, group 1 a
+  number; only lines unique in the file; the number becomes n + 1 (n + 2 if n ≤ 1); `--mutants` (12)
+  picked by seed. Played as a mutant (the existing route rewrite): cases first, then random checks
+  (at most 20 states), then with `--deep` the quick bot set (`playMutant`). Missed = warn, not fail.
+- Every check adds to `coverage` under its rule id(s); the summary's `noPage` lists non-manual rules
+  whose `cite` lacks `p.`/`page` + a number.
+
 ## 7. The driver (`play-bots drive`) and its hooks
 
 **Built-in steps:**
@@ -517,7 +551,7 @@ The command is `npx --yes github:arti47/play-bots init`. Options: `--game <name>
 - `playwright-core` is added unless the project already has a Playwright package.
 - Scripts: `bots` = `play-bots run` (it also replaces an old `node bots/run.js` script),
   `bots:quick` = `play-bots run --quick`, `bots:ux` = `play-bots ux`, `bots:ux:all` =
-  `play-bots ux --personas all`, `bots:explore` = `play-bots explore`, `bots:health` = `play-bots health`
+  `play-bots ux --personas all`, `bots:explore` = `play-bots explore`, `bots:health` = `play-bots health`, `bots:rules` = `play-bots rules`
   (and `prebots:ux` / `prebots:explore` / `prebots:health` = the latest step on `--main`).
 
 **Starter adapter:** `bots/adapters/<game>/` from the templates, **only if `index.js` is
@@ -581,7 +615,7 @@ code (step 2 below). Work in progress goes on a branch, not `main`.
 
 ## 11. Self-test (`npm test` → `test/run.js`)
 
-`npm install` first; it needs a Chromium (§4 `env.js`). There are 95 checks:
+`npm install` first; it needs a Chromium (§4 `env.js`). There are 105 checks:
 - **Data model:** empty objects dropped, arrays, sparse keys, SDK validation throws, null prunes.
 - **Rules:** own entry yes, others' no, GM-only node, no auth means no read.
 - **Write order:** an early write is held, then applied in order; a held write's promise waits; a read waits for earlier writes.
@@ -606,6 +640,10 @@ code (step 2 below). Work in progress goes on a branch, not `main`.
   `once()` answers from the server while the phone lags; a phone an hour fast stamps server time; the server compresses text; the demo plays clean under every chaos
   part; a failing mode is replayed (real → trail pictures in the report, saved regression replayed
   by a quick run; first-try-only → flaky, passes); `--forget`.
+- **Rules (`test/rulescheck.js`):** χ² fits a fair d20 and rejects one that never shows 20; z-test
+  on a success rate; the demo's rulebook block passes and its planted number change is caught;
+  coverage counts and `noPage`; a d20 that never shows 20 fails the dice check; a roll equal to the
+  skill that fails is caught by the edge case.
 - **init:** the pin, the scripts (incl. `bots:ux`), the starter adapter, both agents, the skill and `.gitignore`;
   `--update` leaves the adapter alone; the starter adapter plays an app straight away.
 - **Driver:** `new`, `do` plus an adapter verb, state carried between calls.
@@ -618,7 +656,7 @@ A new behaviour gets a check here. A contract change also gets a check in coin-q
 
 | Project | Adapter | Pin | Notes |
 |---|---|---|---|
-| `arti47/dragonbane-player` | `bots/adapters/dragonbane/` (`index.js`, `flows.js`, `referee.js`, `tabs.js`, `drive.js`, `ux.js` — the first UX adapter: 6 tasks, `firstLaunch`) | `main`, **automatic** (since 2026-11-28; was `v1.0.0`): `play-bots latest` (its `pretest` / `prebots` / `prebots:quick`) installs the newest `main` before every `npm test` / bot run, so **a push to `main` here reaches it at once** | 13 modes (`solo`; `p2–p4-gm`, `p2–p4-co`; the same six with `-tabs`). Quick set = 7 one-device modes + `p3-gm-tabs`, run inside its `npm test`. Its tests also require `play-bots/core/fakefire/*` (fakefire spec) and `play-bots/lib/run` (bots spec), and its `tests/serve.js` routes the hub. |
+| `arti47/dragonbane-player` | `bots/adapters/dragonbane/` (`index.js`, `flows.js`, `referee.js`, `tabs.js`, `drive.js`, `ux.js` — the first UX adapter: 7 tasks, `firstLaunch`; `rulebook.js` — the first rules table (28 rules) + `rulebook` block: dice hook on `Dice.d`, 4 dice checks, 8 cases, 60 Quick heroes, 9 data mutants) | `main`, **automatic** (since 2026-11-28; was `v1.0.0`): `play-bots latest` (its `pretest` / `prebots` / `prebots:quick`) installs the newest `main` before every `npm test` / bot run, so **a push to `main` here reaches it at once** | 13 modes (`solo`; `p2–p4-gm`, `p2–p4-co`; the same six with `-tabs`). Quick set = 7 one-device modes + `p3-gm-tabs`, run inside its `npm test`. Its tests also require `play-bots/core/fakefire/*` (fakefire spec) and `play-bots/lib/run` (bots spec), and its `tests/serve.js` routes the hub. |
 | `arti47/dune-player` (Imperium Player) | `bots/adapters/imperium/` (`index.js`, `flows.js`, `referee.js`; `bots/package.json` = CommonJS, the app is ESM) | `v1.2.0` tag (no `ux` block yet — §0b once `v1.3.1` is tagged) | 7 modes (`solo`; `p2-gm`, `p3-gm`, `p2-co`, `p3-co`; `p2-gm-tabs`, `p3-co-tabs`). Quick set = all 7. Uses the **modular** SDK (Firebase v10). Rules inventory 71 rules + 23 mutants (all caught); its coverage line is the reference example. The app has a real *This device only* setting the one-device modes switch on. |
 | `arti47/bladerunner-player` (Blade Runner Player) | `bots/adapters/blade-runner/` (`index.js`, `flows.js`, `referee.js`, `tour*.js`, `ux.js` — 7 tasks, `firstLaunch`, `level` → Rookie/Veteran; `bots/package.json` = CommonJS, the app is ESM) | `v1.3.2` tag | 4 modes (`solo`, `p2-table`; tours `tour-human`, `tour-replicant` outside the quick set). Quick set = `solo` + `p2-table`. Uses the **modular** SDK but plays local-only (`blockRoutes` keeps the live Firebase project out). Its update check passes on 1.3.2 (it found the 1.3.1 bug). |
 
@@ -632,8 +670,7 @@ Add a row when a project starts using play-bots. Before a major release, check e
   Firestore, Supabase or a custom server, build a stand-in with the same shape: a hub routed by
   `env.serve`, plus a client served in place of the SDK.
 - **Driver:** plays one device only (no networked modes).
-- **Upgrade stages 2–4** (§3, 2026-12-13): rules (rules table with pages, dice fairness, random
-  states, rulebook examples, edge values, data mutants), UI (approved screenshots, longer text,
+- **Upgrade stages 3–4** (§3, 2026-12-13; stage 2 = 1.5.0): UI (approved screenshots, longer text,
   consistency, odd screens), UX (learning curve, interruptions, keyboard/voice, rulebook words,
   trends) — not built yet.
 - **Explore** sees only what `observe.js` counts as a control (no canvas games, no gestures).

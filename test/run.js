@@ -170,6 +170,8 @@ const quietly = async (fn) => { const log = console.log; console.log = () => {};
 
   // ---- functionality checks (1.4.0): explore, health, chaos, re-run / regressions ----
   await require("./functional")({ ok, eq, quietly, DEMO });
+  // ---- rules checks (1.5.0): dice fairness, examples, edge values, random states, number changes ----
+  await require("./rulescheck")({ ok, eq, quietly, DEMO });
 
   // ---- init on a fresh project ----
   const fresh = fs.mkdtempSync(path.join(os.tmpdir(), "pb-init-"));

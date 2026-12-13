@@ -274,6 +274,32 @@ button that a tester turns on with `?stuck`; it saves what they tapped and saw. 
 `npx play-bots ux stuck <file.json>` checks that screen, or
 `npx play-bots ux drive new --from <file.json>` lets the AI stranger carry on from there.
 
+## Rules checks — does it follow the book?
+
+`npm run bots:rules` (since 1.5.0) checks the game against its rulebook, through the real screen.
+Your adapter's `rulebook` block says what to check, written from the rulebook (never from the
+app's code):
+
+- **dice** — many rolls through the real Roll button, tested against the odds the rules give: a
+  die's faces, keep-lowest (boon) / keep-highest (bane), a success chance. A face that never comes
+  up, or a χ² past the p = 0.001 limit, fails. `from: id` reuses another check's rolls.
+- **cases** — the rulebook's worked examples and the edge values (a roll equal to the skill, a 1,
+  a 20, two boons, a boon and a bane together…), each with the dice set first through the
+  adapter's one hook, `setDice` (a page function that sets the next dice).
+- **random** — many random characters or states made through the screen (e.g. a Quick hero ×60),
+  each checked against the rules that must always hold (HP = CON, movement, skill levels…).
+- **data** — planted changes to the numbers in your data files (a kin's movement, a table value):
+  each must be caught by a case or a random check (`--deep` also plays the quick bot set).
+
+```
+npx play-bots rules                       # everything (dice 600 rolls each, 60 random states, 12 planted changes)
+npx play-bots rules --only cases,random   # the fast part
+npx play-bots rules --rolls 1000 --count 100 --mutants 20 --deep
+```
+
+Every check counts toward **rules coverage** under its `rule` id (`adapter.rules`), and the rules
+table lists rules whose `cite` names no page. Report: `bots/reports/rules/index.html`.
+
 ## Functionality checks — does it keep working?
 
 Four checks every game gets, game-neutral (since 1.4.0):

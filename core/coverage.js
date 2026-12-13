@@ -40,6 +40,8 @@ function summarize(rules, results) {
     exercised: exercised.length, idle: idle.map((x) => x.id), manual: of((x) => x.status === "manual").map((x) => x.id), gaps: of((x) => x.status === "gap").map((x) => x.id),
     unknown: Object.keys(hits).filter((id) => !known.has(id)).sort(),   // ctx.verify() ids missing from the inventory
     problems: validate(rules),
+    // Rules whose source doesn't name a page (a chapter is a start; a page makes a check easy to verify).
+    noPage: rows.filter((x) => x.status !== "manual" && !/\b(p|pp|page)\.?\s*\d/i.test(x.cite)).map((x) => x.id),
   };
 }
 
@@ -52,6 +54,7 @@ function terminal(s) {
   list("not exercised", s.idle);
   list("gaps", s.gaps);
   list("checks missing from the inventory", s.unknown);
+  if (s.noPage && s.noPage.length) lines.push(`    ${s.noPage.length} rule${s.noPage.length > 1 ? "s" : ""} cite no page number`);
   for (const p of s.problems.slice(0, 5)) lines.push(`    inventory: ${p}`);
   return lines.join("\n");
 }

@@ -10,6 +10,9 @@ const referee = (r) => {
   return r.outcome === want ? [] : [{ type: "rules", message: `Rolled ${roll} vs ${target}: the app says ${r.outcome}, the rules say ${want}` }];
 };
 
+// One roll through the screen, for the rules checks.
+async function coinRoll(u) { await u.tap("roll-go"); return u.read("roll-result"); }
+
 async function roll(ctx, bot) {
   if (!(await ctx.need(bot, "roll-go", null, "Roll:"))) return;
   const res = await ctx.screen.read("roll-result");
@@ -34,8 +37,8 @@ module.exports = {
   screenMap: {},
   // The rules inventory: every rule the game's book defines, and whether the referee checks it.
   rules: [
-    { id: "roll-under", rule: "Roll a d20: at or under the skill (10) succeeds", cite: "Coin Quest rules §1", status: "checked" },
-    { id: "d20-range", rule: "A d20 shows 1–20", cite: "§1", status: "checked" },
+    { id: "roll-under", rule: "Roll a d20: at or under the skill (10) succeeds", cite: "Coin Quest rules §1, p. 1", status: "checked" },
+    { id: "d20-range", rule: "A d20 shows 1–20", cite: "§1, p. 1", status: "checked" },
     { id: "coin-flavour", rule: "Describe what the coin does", cite: "§2", status: "manual", why: "Narration — no number to check" },
   ],
   // Planted bugs: each must be caught by a referee check (npx play-bots mutate).
@@ -67,6 +70,23 @@ module.exports = {
     if (!r) return [];
     await ctx.verify(null, "d20-range", num(r.roll) < 1 || num(r.roll) > 20 ? [{ type: "invariant", message: `A d20 showed ${r.roll}` }] : []);
     return [];
+  },
+
+  // Rules checks (npx play-bots rules), written from the "rulebook": dice fairness through the Roll
+  // button, worked examples and edge values with set dice, random rolls, and planted number changes.
+  rulebook: {
+    setDice: "(list) => { window.__coinDice = list.map(([sides, v]) => v); }",
+    dice: [
+      { id: "d20-fair", rule: "d20-range", roll: (u) => coinRoll(u), value: (r) => +r.roll, expect: { faces: 20 } },
+      { id: "success-rate", rule: "roll-under", roll: (u) => coinRoll(u), expect: { p: (r) => +r.target / 20, hit: (r) => r.outcome === "success" } },
+    ],
+    cases: [
+      { id: "example-3", kind: "example", rule: "roll-under", cite: "Coin Quest rules §1, example", dice: [[20, 3]], run: (u) => coinRoll(u), expect: (r) => (r.outcome === "success" ? [] : [`3 vs 10 should succeed, the app says ${r.outcome}`]) },
+      { id: "roll-equals-skill", kind: "edge", rule: "roll-under", cite: "Coin Quest rules §1", dice: [[20, 10]], run: (u) => coinRoll(u), expect: (r) => (r.outcome === "success" ? [] : [`10 vs 10 should succeed, the app says ${r.outcome}`]) },
+      { id: "one-over", kind: "edge", rule: "roll-under", cite: "Coin Quest rules §1", dice: [[20, 11]], run: (u) => coinRoll(u), expect: (r) => (r.outcome === "failure" ? [] : [`11 vs 10 should fail, the app says ${r.outcome}`]) },
+    ],
+    random: [{ id: "any-roll", rule: "d20-range", count: 20, make: (u) => coinRoll(u), check: (r) => (+r.roll >= 1 && +r.roll <= 20 ? [] : [`a d20 showed ${r.roll}`]) }],
+    data: [{ file: "index.html", pattern: "const level = (\\d+)", count: 1 }],
   },
 
   // The UX bots (npx play-bots ux): tasks a person does, with budgets; words a newcomer won't know.

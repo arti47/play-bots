@@ -2,6 +2,21 @@
 
 ## Unreleased (on `main`)
 
+## 1.5.0 — 2026-12-13
+
+Rules checks — does the app follow the book? New and optional; existing adapters run unchanged.
+
+- **`play-bots rules`** (`lib/rules.js`) and the adapter's `rulebook` block: **dice** fairness
+  through the real Roll button (χ² at p = 0.001, a face that never comes up, a success rate as a
+  z-test; `from` reuses another check's rolls), the rulebook's worked **examples** and **edge**
+  values with set dice through one adapter hook (`setDice`), **random** characters / states made
+  through the screen and checked against the rules (`rules: [ids]` counts each), and planted
+  changes to the game's **data** numbers (a regex picks them; caught by a case or a random check,
+  `--deep` adds the quick bot set). Report `bots/reports/rules/`.
+- **Rules coverage** lists rules whose `cite` names no page (`noPage`).
+- `init` adds the script `bots:rules`.
+- The demo game has a dice hook (`window.__coinDice`) and a complete `rulebook` block.
+
 ## 1.4.1 — 2026-12-13
 
 - **fakefire: server time on a phone with a wrong clock.** A device's not-yet-acknowledged

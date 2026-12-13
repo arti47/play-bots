@@ -33,7 +33,7 @@
     setTimeout(() => db.ref("log").on("value", (s) => { entries = []; s.forEach((c) => { entries.push(c.val()); }); render(); }), 50);
   } else { try { entries = JSON.parse(localStorage.getItem("coin.log")) || []; } catch (_) {} render(); }
   document.getElementById("roll").onclick = () => {
-    const level = 10, roll = 1 + Math.floor(Math.random() * 20), ok = roll <= level;
+    const level = 10, roll = (window.__coinDice && window.__coinDice.length ? window.__coinDice.shift() : 1 + Math.floor(Math.random() * 20)), ok = roll <= level;   // __coinDice: the bots' dice hook (play-bots rules)
     const r = document.getElementById("result");
     r.hidden = false; r.textContent = `Rolled ${roll} vs ${level}: ${ok ? "success" : "failure"}`;
     Object.assign(r.dataset, { botRoll: roll, botTarget: level, botOutcome: ok ? "success" : "failure" });
