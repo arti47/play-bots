@@ -109,6 +109,12 @@ failures are saved as regression tests that quick runs replay.
 screen: dice fairness over many real rolls, the book's worked examples and edge values with set
 dice, random characters checked against the rules, and planted changes to the game's data numbers.
 
+**UI checks (1.6.0).** `play-bots ui` keeps an approved picture of every screen the adapter lists
+(light and dark, phone and desktop), committed in the game's repo; a new or changed look fails until
+`play-bots ui --approve`. The same screens are checked on odd screens (small phone, on its side,
+tablet, largest text), with every word 40% longer, and for consistency across screens (fonts, text
+sizes, the same button looking different, the main button, nearly identical colours).
+
 **Install / update.** `npx --yes github:arti47/play-bots init` sets up any project. A Claude Code
 plugin in this repo gives `/play-bots:install` and `/play-bots:port` in every project.
 
@@ -138,7 +144,7 @@ were first built), then when the bots were lifted into this repo.
 | Where it lives | **One place:** this public repo, `arti47/play-bots`. Projects install it as a **GitHub dev dependency** — no npm publishing. Default: **pinned to a release tag**. A project may instead **follow `main`** (`init --main`, script `bots:update`): the owner chose this for dragonbane-player on 2026-11-28. |
 | Install command | **Both:** a terminal command (`npx --yes github:arti47/play-bots init`) and a **Claude Code plugin** (`/play-bots:install`, `/play-bots:port`). |
 | Visibility | Public repository. |
-| Functionality / rules / UI / UX upgrade (2026-12-13) | Owner picked **all 24** proposed checks, delivered in four stages, each a release then turned on for Dragonbane: **1 functionality** (explore, old saves, update mid-game, long sessions, harder sync, speed, bugs → tests, flaky re-run, replays) — done in 1.4.0; **2 rules** (rules table with pages, dice fairness, random-state testing, rulebook examples, edge values, data mutants); **3 UI** (approved screenshots, longer-text stress, consistency, odd screens); **4 UX** (learning curve, interruption recovery, keyboard/voice, rulebook words, trends). **Trend history and approved screenshots are committed in each game's repo** (`bots/history/`, `bots/saves/`, `bots/regressions.json`), not kept only on the machine. A flaky failure (passes on replay) is reported, not failed. Stage 2 (1.5.0): **the bots still play through the screen; each game adds one dice hook** (`rulebook.setDice`, sets the next dice) for worked examples and edge values; dice fairness runs on demand through the Roll button (not on every test). **Sources are cited by chapter now, pages later** (when the rulebook can be checked); the coverage report lists rules without a page. |
+| Functionality / rules / UI / UX upgrade (2026-12-13) | Owner picked **all 24** proposed checks, delivered in four stages, each a release then turned on for Dragonbane: **1 functionality** (explore, old saves, update mid-game, long sessions, harder sync, speed, bugs → tests, flaky re-run, replays) — done in 1.4.0; **2 rules** (rules table with pages, dice fairness, random-state testing, rulebook examples, edge values, data mutants); **3 UI** (approved screenshots, longer-text stress, consistency, odd screens); **4 UX** (learning curve, interruption recovery, keyboard/voice, rulebook words, trends). **Trend history and approved screenshots are committed in each game's repo** (`bots/history/`, `bots/saves/`, `bots/regressions.json`), not kept only on the machine. A flaky failure (passes on replay) is reported, not failed. Stage 2 (1.5.0): **the bots still play through the screen; each game adds one dice hook** (`rulebook.setDice`, sets the next dice) for worked examples and edge values; dice fairness runs on demand through the Roll button (not on every test). **Sources are cited by chapter now, pages later** (when the rulebook can be checked); the coverage report lists rules without a page. Stage 3 (1.6.0): **a new or changed picture fails until approved with a command** (`play-bots ui --approve [screen]`), after looking at approved | now | difference in the report; approved pictures live in `bots/approved/ui/` (committed); layout and consistency findings warn or note, never fail (except sideways scroll). |
 | Licence | **None, by the owner's choice** (2026-11-28). The repo is public for easy installs; it is for the owner's own projects. Do not add a licence unless the owner asks. |
 
 ---
@@ -190,6 +196,10 @@ were first built), then when the bots were lifted into this repo.
 | `examples/coin-quest/` | A tiny demo game + the smallest complete adapter (solo + a phone each, referee, invariant, drive hooks). Used by the self-test. |
 | `test/run.js` | Self-test (`npm test`, §11). |
 | `test/rulescheck.js` | The rules checks' self-test (statistics, the demo's rulebook block, planted rules bugs), called from `run.js`. |
+| `lib/ui.js` | `play-bots ui` (1.6.0): approved pictures + `--approve`, odd screens, longer text, consistency; diffs pictures in the browser (no image library). |
+| `lib/verbs.js` | The `u` verbs rules and ui checks share (`makeU`). |
+| `core/ux/layout.js` | Page script `window.__layout`: `problems()` (overflow, off-screen, sticking out of a panel, cut text, overlaps by layer, fixed bars), `lengthen()`, `looks()`, `show()` / `unshow()` (red outline for pictures). |
+| `test/uicheck.js` | The UI checks' self-test (12 checks on a fixture app), called from `run.js`. |
 | `test/functional.js` | The functionality checks' self-test (explore, health, chaos, re-run / regressions), called from `run.js`. |
 | `README.md` | User-facing: install, run, phone each, porting, AI player. Keep it in step with this file. |
 | `CHANGELOG.md` | One entry per release. |
@@ -434,6 +444,40 @@ hook; chapter citations now, pages later.
 - Every check adds to `coverage` under its rule id(s); the summary's `noPage` lists non-manual rules
   whose `cite` lacks `p.`/`page` + a number.
 
+### 6.5 UI checks (since 1.6.0) — `adapter.ui`
+
+**Why:** the bots played and judged, but nobody looked at the screens. The owner chose (2026-12-13)
+approved pictures with an approve command; the rest is judged from what is drawn, game-neutral.
+
+- `ui: { screens: [{ name, open(u), mask?, storage?: false, init?, wait? }], setup?(u), mode?,
+  themes?, sizes?, odd?, mask?, threshold? (0.001), tolerance? (40), fullPage?, format? ("png" |
+  "jpeg"), quality? (85), maxFonts? (3), maxSizes? (10), lengthen? (0.4), approved?, accept? }`.
+  `u` = the rules checks' verbs (`lib/verbs.js`). `setup` runs once; its localStorage is loaded
+  before every screen (`storage: false` skips it; `init` = a page script before the adapter's own).
+- Every screen opens on a **fresh page** (seed 4242, clock frozen at 2026-01-01 12:00 moving on with
+  real time, reduced motion, service workers blocked), once per theme (`colorScheme`); the page is
+  then resized to each size. Pictures: animations off, caret hidden, `mask` painted magenta.
+- **Compare** in the browser (canvas): a pixel differs when a colour channel differs by more than
+  `tolerance`; the picture differs when more than `threshold` of its pixels do, or its size changed.
+  A difference picture (red) goes in the report. JPEG: same pixels give the same file, so comparing
+  still works (Dragonbane: 28 MB of PNG → 5 MB).
+- **`--approve`** copies the current pictures into `approved/` (all, or those whose screen name
+  contains `--approve <text>`); a full approve also removes pictures of screens no longer listed
+  (`picture-stale`, otherwise a note).
+- **Layout** (first theme only): at every size and odd screen — `overflow` (fail), `offscreen`,
+  `poke` (sticks out of the nearest ancestor that draws a box and doesn't clip), `cut` (clipped
+  with no `…` or line clamp), `overlap` (two controls in the same layer — fixed / sticky / page —
+  partly on top of each other; a small control placed inside a big one is by design), `bars`
+  (fixed / stuck bars over 50% of the height, no dialog open). Each problem picture outlines the
+  problems in red, the first scrolled into view.
+- **Longer text:** problems after `lengthen` that weren't there before (by element, not label), plus
+  `short` notes (a label now ending in `…`). Overflow here is a warn.
+- **Consistency** (first theme, first size, every screen): `fonts`, `sizes` (warn); `look-varies`
+  (same label, different fill / text colour / size / radius / height bucket, current tabs left
+  out), `close-varies`, `near-colours` (notes); `main-varies` (warn).
+- Exit 1 on: a new or changed picture, a screen that won't open, a page error, sideways scroll at a
+  normal or odd size. `accept: [{ kind, screen?, why }]`. Report `bots/reports/ui/`.
+
 ## 7. The driver (`play-bots drive`) and its hooks
 
 **Built-in steps:**
@@ -615,7 +659,7 @@ code (step 2 below). Work in progress goes on a branch, not `main`.
 
 ## 11. Self-test (`npm test` → `test/run.js`)
 
-`npm install` first; it needs a Chromium (§4 `env.js`). There are 105 checks:
+`npm install` first; it needs a Chromium (§4 `env.js`). There are 117 checks:
 - **Data model:** empty objects dropped, arrays, sparse keys, SDK validation throws, null prunes.
 - **Rules:** own entry yes, others' no, GM-only node, no auth means no read.
 - **Write order:** an early write is held, then applied in order; a held write's promise waits; a read waits for earlier writes.
@@ -644,6 +688,11 @@ code (step 2 below). Work in progress goes on a branch, not `main`.
   on a success rate; the demo's rulebook block passes and its planted number change is caught;
   coverage counts and `noPage`; a d20 that never shows 20 fails the dice check; a roll equal to the
   skill that fails is caught by the edge case.
+- **UI (`test/uicheck.js`):** new screens fail until approved; a screen that won't open; a panel
+  too wide for a small phone (only there); a label cut only with longer text; the same button
+  looking different on two screens; two nearly identical greys; `--approve` takes all, the same app
+  then passes; a changed colour fails only on its screen with a difference picture; `--approve
+  <screen>`; a picture of a screen no longer listed.
 - **init:** the pin, the scripts (incl. `bots:ux`), the starter adapter, both agents, the skill and `.gitignore`;
   `--update` leaves the adapter alone; the starter adapter plays an app straight away.
 - **Driver:** `new`, `do` plus an adapter verb, state carried between calls.
@@ -656,7 +705,7 @@ A new behaviour gets a check here. A contract change also gets a check in coin-q
 
 | Project | Adapter | Pin | Notes |
 |---|---|---|---|
-| `arti47/dragonbane-player` | `bots/adapters/dragonbane/` (`index.js`, `flows.js`, `referee.js`, `tabs.js`, `drive.js`, `ux.js` — the first UX adapter: 7 tasks, `firstLaunch`; `rulebook.js` — the first rules table (28 rules) + `rulebook` block: dice hook on `Dice.d`, 4 dice checks, 8 cases, 60 Quick heroes, 9 data mutants) | `main`, **automatic** (since 2026-11-28; was `v1.0.0`): `play-bots latest` (its `pretest` / `prebots` / `prebots:quick`) installs the newest `main` before every `npm test` / bot run, so **a push to `main` here reaches it at once** | 13 modes (`solo`; `p2–p4-gm`, `p2–p4-co`; the same six with `-tabs`). Quick set = 7 one-device modes + `p3-gm-tabs`, run inside its `npm test`. Its tests also require `play-bots/core/fakefire/*` (fakefire spec) and `play-bots/lib/run` (bots spec), and its `tests/serve.js` routes the hub. |
+| `arti47/dragonbane-player` | `bots/adapters/dragonbane/` (`index.js`, `flows.js`, `referee.js`, `tabs.js`, `drive.js`, `ux.js` — the first UX adapter: 7 tasks, `firstLaunch`; `rulebook.js` — the first rules table (28 rules) + `rulebook` block: dice hook on `Dice.d`, 4 dice checks, 8 cases, 60 Quick heroes, 9 data mutants; `ui.js` — the first UI block: 18 screens × light/dark × phone/desktop = 72 approved JPEG pictures) | `main`, **automatic** (since 2026-11-28; was `v1.0.0`): `play-bots latest` (its `pretest` / `prebots` / `prebots:quick`) installs the newest `main` before every `npm test` / bot run, so **a push to `main` here reaches it at once** | 13 modes (`solo`; `p2–p4-gm`, `p2–p4-co`; the same six with `-tabs`). Quick set = 7 one-device modes + `p3-gm-tabs`, run inside its `npm test`. Its tests also require `play-bots/core/fakefire/*` (fakefire spec) and `play-bots/lib/run` (bots spec), and its `tests/serve.js` routes the hub. |
 | `arti47/dune-player` (Imperium Player) | `bots/adapters/imperium/` (`index.js`, `flows.js`, `referee.js`; `bots/package.json` = CommonJS, the app is ESM) | `v1.2.0` tag (no `ux` block yet — §0b once `v1.3.1` is tagged) | 7 modes (`solo`; `p2-gm`, `p3-gm`, `p2-co`, `p3-co`; `p2-gm-tabs`, `p3-co-tabs`). Quick set = all 7. Uses the **modular** SDK (Firebase v10). Rules inventory 71 rules + 23 mutants (all caught); its coverage line is the reference example. The app has a real *This device only* setting the one-device modes switch on. |
 | `arti47/bladerunner-player` (Blade Runner Player) | `bots/adapters/blade-runner/` (`index.js`, `flows.js`, `referee.js`, `tour*.js`, `ux.js` — 7 tasks, `firstLaunch`, `level` → Rookie/Veteran; `bots/package.json` = CommonJS, the app is ESM) | `v1.3.2` tag | 4 modes (`solo`, `p2-table`; tours `tour-human`, `tour-replicant` outside the quick set). Quick set = `solo` + `p2-table`. Uses the **modular** SDK but plays local-only (`blockRoutes` keeps the live Firebase project out). Its update check passes on 1.3.2 (it found the 1.3.1 bug). |
 
@@ -670,9 +719,10 @@ Add a row when a project starts using play-bots. Before a major release, check e
   Firestore, Supabase or a custom server, build a stand-in with the same shape: a hub routed by
   `env.serve`, plus a client served in place of the SDK.
 - **Driver:** plays one device only (no networked modes).
-- **Upgrade stages 3–4** (§3, 2026-12-13; stage 2 = 1.5.0): UI (approved screenshots, longer text,
-  consistency, odd screens), UX (learning curve, interruptions, keyboard/voice, rulebook words,
-  trends) — not built yet.
+- **Upgrade stage 4** (§3, 2026-12-13; stage 2 = 1.5.0, stage 3 = 1.6.0): UX (learning curve,
+  interruptions, keyboard/voice, rulebook words, trends) — not built yet.
+- **UI pictures** depend on the machine's fonts and renderer: approve and compare on the same kind
+  of machine (the cloud sessions' Chromium on Linux for Dragonbane).
 - **Explore** sees only what `observe.js` counts as a control (no canvas games, no gestures).
 - **Health / soak** measures memory with Chromium's CDP only.
 - **Timing:** phone-each runs replay each bot's *choices* from the seed. Timing between tabs can

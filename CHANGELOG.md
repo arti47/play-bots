@@ -2,6 +2,25 @@
 
 ## Unreleased (on `main`)
 
+## 1.6.0 — 2026-12-13
+
+UI checks — does every screen still look right? New and optional; existing adapters run unchanged.
+
+- **`play-bots ui`** (`lib/ui.js`) and the adapter's `ui` block (screens + how to open each):
+  **pictures** of every screen in light and dark on a phone and a desktop, compared in the browser
+  with the approved ones in `bots/approved/ui/` (commit them); a new or changed look fails until
+  **`--approve`** (all) or `--approve <screen>`; the report shows approved | now | difference.
+  **Odd screens** (320 px, on its side, tablet, 200% text) and the normal sizes are checked for
+  sideways scroll, things off the edge or sticking out of their panel, cut text, overlapping
+  controls and fixed bars covering the screen (problems outlined in red). **Longer text** (+40%)
+  reports what newly breaks. **Consistency** across screens: fonts, text sizes, the same button
+  looking different, close buttons, the main button, nearly identical colours. `format: "jpeg"`
+  for textured apps.
+- `core/ux/layout.js` (page script), `lib/verbs.js` (the `u` verbs, shared with `rules`).
+- `preparePage` takes page options (viewport, colour scheme).
+- `init` adds the script `bots:ui`; `doctor` reports the UI block.
+- The demo game has a `ui` block and approved pictures.
+
 ## 1.5.0 — 2026-12-13
 
 Rules checks — does the app follow the book? New and optional; existing adapters run unchanged.
