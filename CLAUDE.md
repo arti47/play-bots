@@ -395,7 +395,11 @@ All optional. `tasks` is the only thing needed to run.
   shorter) until the control has focus, arrow keys inside a tab list / radio group / menu / list
   box, then Enter (Space on a checkbox). `not-keyboard` (fail, then clicked so the task goes on),
   `far-by-keyboard` (> `ux.maxTabs` 25), `no-focus-ring` (the control and its first insides look the
-  same focused). A control redrawn meanwhile is found again at the same place.
+  same focused). A control redrawn meanwhile, or covered (a notice), is found again by its label.
+  Arrow keys only for roving focus (the control is out of the Tab order); a toolbar whose buttons are
+  each tabbable is walked with Tab. 200 presses each way before `not-keyboard`.
+- Tapping the tab you're already on (`aria-current` / `aria-selected`) is never a dead tap. After the
+  chaos persona typed blank text, `expect` is skipped (the app rightly did nothing).
 - **Voice** persona (`checks.voice`): `label-not-in-name` — a control with an `aria-label` whose
   words don't include the words it shows (WCAG 2.5.3). `observe` gives each control `seen` (its
   visible text) and `named`; `find` / `sees` also match the visible text (a person taps what they see).

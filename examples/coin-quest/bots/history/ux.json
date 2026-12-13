@@ -37,5 +37,24 @@
    "out-of-thumb": 4,
    "a11y": 4
   }
+ },
+ {
+  "at": "2026-12-13T17:32:13.580Z",
+  "ease": 84,
+  "fails": 0,
+  "warns": 12,
+  "ease:newbie": 84,
+  "ease:large-text": 84,
+  "taps:first-roll": 1,
+  "taps:three-rolls": 3,
+  "byPersona": {
+   "newbie": 84,
+   "large-text": 84
+  },
+  "kinds": {
+   "jargon": 4,
+   "out-of-thumb": 4,
+   "a11y": 4
+  }
  }
 ]

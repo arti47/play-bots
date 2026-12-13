@@ -103,7 +103,9 @@ function checkScreen(snap, persona, ux = {}, ctx = {}) {
   // Voice control: you say what you see ("tap Roll"); the control's name must contain those words (WCAG 2.5.3).
   if (C.voice) {
     const W = (t) => (String(t).toLowerCase().match(/[a-zà-ÿ]{2,}/g) || []);
-    const bad = acts.filter((c) => c.named && c.seen && W(c.seen).length && W(c.seen).some((w) => !W(c.label).includes(w)));
+    // Only things you press (a named scrollable strip or region isn't targeted by its contents).
+    const pressable = (c) => /^(button|a|summary)$/.test(c.tag) || /^(button|link|tab|menuitem|checkbox|radio|switch|option)$/.test(c.role);
+    const bad = acts.filter((c) => pressable(c) && c.named && c.seen && W(c.seen).length && W(c.seen).some((w) => !W(c.label).includes(w)));
     if (bad.length) add("label-not-in-name", bad.slice(0, 5).map((c) => `shows "${c.seen.slice(0, 30)}", named "${c.label.slice(0, 40)}"`).join(" · "));
   }
   // The rulebook's own words: ux.terms [{ use, not: [words the rulebook doesn't use for it] }].
