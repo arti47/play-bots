@@ -89,6 +89,14 @@ module.exports = {
     data: [{ file: "index.html", pattern: "const level = (\\d+)", count: 1 }],
   },
 
+  // UI checks (npx play-bots ui): every screen as approved pictures, odd screens, longer text, consistency.
+  ui: {
+    screens: [
+      { name: "Start", async open() {} },
+      { name: "After a roll", async open(u) { await u.eval(() => { window.__coinDice = [7]; }); await u.tap("roll-go"); } },
+    ],
+  },
+
   // The UX bots (npx play-bots ux): tasks a person does, with budgets; words a newcomer won't know.
   ux: {
     tasks: [

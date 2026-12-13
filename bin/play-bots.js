@@ -6,6 +6,7 @@
      play-bots explore [options]                                a bot taps around at random and maps every screen (play-bots explore --help)
      play-bots health [options]                                 old saves, a new version mid-game, many sessions, speed + offline (play-bots health --help)
      play-bots rules [options]                                  dice fairness, rulebook examples, edge values, random states, planted number changes (play-bots rules --help)
+    play-bots ui [options]                                     approved pictures of every screen, odd screens, longer text, consistency (play-bots ui --help)
      play-bots drive <step> …                                   the AI player's one-beat-at-a-time driver (play-bots drive help)
      play-bots ux [options]                                     the UX bots: personas play your tasks; where do people get stuck? (play-bots ux help)
      play-bots ux drive <step> …                                the AI stranger's screen-only driver (play-bots ux drive help)
@@ -38,6 +39,8 @@ async function doctor(argv) {
     ok(!!(adapter.mutants && adapter.mutants.length), adapter.mutants && adapter.mutants.length ? `${adapter.mutants.length} mutants (npx play-bots mutate)` : "no mutants (adapter.mutants) — nothing proves the referee catches bugs");
     const ux = adapter.ux;
     ok(!!(ux && ux.tasks && ux.tasks.length), ux && ux.tasks && ux.tasks.length ? `UX bots: ${ux.tasks.length} tasks (${ux.tasks.map((t) => t.id).join(", ")})${ux.jargon ? ` · ${ux.jargon.length} jargon words` : ""} — npm run bots:ux` : "no UX tasks (adapter.ux.tasks) — the UX bots can't check whether people get stuck");
+    const ui = adapter.ui;
+    ok(!!(ui && ui.screens && ui.screens.length), ui && ui.screens && ui.screens.length ? `UI checks: ${ui.screens.length} screens — npm run bots:ui (approve with npx play-bots ui --approve)` : "no UI screens (adapter.ui.screens) — no approved pictures, odd-screen or longer-text checks");
     let axe = true; try { require.resolve("axe-core/axe.min.js"); } catch (_) { axe = false; }
     ok(axe, axe ? "axe-core (accessibility checks)" : "axe-core not installed — npm install (accessibility checks skipped)");
     for (const m of adapter.modes.filter((x) => adapter.network && adapter.network(x)).slice(0, 1)) {
@@ -62,6 +65,7 @@ async function main() {
   if (cmd === "explore") return require("../lib/explore").main(rest);
   if (cmd === "health") return require("../lib/health").main(rest);
   if (cmd === "rules") return require("../lib/rules").main(rest);
+  if (cmd === "ui") return require("../lib/ui").main(rest);
   if (cmd === "drive") return require("../lib/drive").main(rest);
   if (cmd === "ux") return require("../lib/ux").main(rest);
   if (cmd === "init") return require("../lib/init").main(rest);

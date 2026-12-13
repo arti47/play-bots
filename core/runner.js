@@ -28,8 +28,8 @@ const FAIL_TYPES = new Set(["error", "stall", "rules", "invariant", "consistency
 
 // A page set up the way the adapter wants it: blocked routes, seeded dice, device storage,
 // and page errors collected. (Also used by drive.js, the AI player's driver.)
-async function preparePage(browser, adapter, mode, seed, extraInit, { block = true, mutant = null } = {}) {
-  const page = await browser.newPage({ viewport: adapter.viewport || { width: 390, height: 844 }, serviceWorkers: "block", reducedMotion: "reduce" });
+async function preparePage(browser, adapter, mode, seed, extraInit, { block = true, mutant = null, pageOpts = {} } = {}) {
+  const page = await browser.newPage({ viewport: adapter.viewport || { width: 390, height: 844 }, serviceWorkers: "block", reducedMotion: "reduce", ...pageOpts });
   if (block && adapter.blockRoutes) for (const pat of adapter.blockRoutes) await page.route(pat, (rt) => rt.abort());
   // A mutation run: serve one app file with a planted bug (the file on disk is never touched).
   if (mutant) await page.route("**/" + mutant.file.replace(/^\.?\//, ""), async (rt) => {

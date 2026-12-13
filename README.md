@@ -300,6 +300,43 @@ npx play-bots rules --rolls 1000 --count 100 --mutants 20 --deep
 Every check counts toward **rules coverage** under its `rule` id (`adapter.rules`), and the rules
 table lists rules whose `cite` names no page. Report: `bots/reports/rules/index.html`.
 
+## UI checks — does every screen still look right?
+
+`npm run bots:ui` (since 1.6.0). Your adapter's `ui` block lists the screens and how to open each
+one through the screen:
+
+```js
+ui: {
+  setup: async (u) => { /* make a hero once; its saved data is loaded before every screen */ },
+  screens: [
+    { name: "Heroes", open: (u) => u.tap("nav-home") },
+    { name: "Skill roll · result", async open(u) { await u.tap("roll"); await u.dice([[20, 5]]); await u.tap("roll-go"); } },
+  ],
+  format: "jpeg",          // optional: much smaller pictures for textured apps
+  accept: [{ kind: "main-varies", why: "the home screen's main action is a big tile by design" }],
+}
+```
+
+- **pictures** — every screen in light and dark, on a phone and a desktop, compared with the approved
+  picture in `bots/approved/ui/` (commit it). A new or changed look **fails until you approve it**:
+  the report shows approved | now | the difference in red. Happy with it?
+  `npx play-bots ui --approve` (all) or `npx play-bots ui --approve "Hero sheet"` (one screen).
+- **odd screens** — a 320 px phone, a phone on its side, a tablet, the largest text: sideways
+  scroll, something off the edge or sticking out of its panel, text cut off, controls on top of
+  each other, fixed bars covering most of the screen. Each problem is outlined in red in a picture.
+- **longer text** — every word 40% longer (as a translation would): what breaks that didn't before.
+- **consistency** — fonts and text sizes in use, the same button looking different on different
+  screens, close buttons of different sizes, the main button changing its look, nearly identical colours.
+
+```
+npx play-bots ui                          # everything
+npx play-bots ui --only pictures --screens "Hero sheet,Story"
+npx play-bots ui --approve
+```
+
+Pictures depend on the machine's fonts: approve and compare on the same kind of machine.
+Report: `bots/reports/ui/index.html`.
+
 ## Functionality checks — does it keep working?
 
 Four checks every game gets, game-neutral (since 1.4.0):

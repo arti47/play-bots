@@ -39,6 +39,12 @@ description: How this project's play bots work (play-bots {{VERSION}}, adapter b
   worked examples and edge values with set dice (the adapter's `rulebook.setDice` hook), random
   characters checked against the rules, planted changes to the data numbers. Write the checks from
   the rulebook, not from the app's code; cite the page in `adapter.rules`.
+- **UI checks:** `npm run bots:ui` — a picture of every screen in `adapter.ui.screens` (light and
+  dark, phone and desktop) compared with `bots/approved/ui/` (commit it); a new or changed look
+  fails until someone looks at the report and runs `npx play-bots ui --approve [screen]` — never
+  approve a change nobody looked at. Also odd screens (320 px, on its side, tablet, 200% text),
+  every word 40% longer, and consistency across screens. When a screen is added to the app, add it
+  to `ui.screens`.
 - **Update play-bots:** `npx --yes github:arti47/play-bots init --update` (moves the version pin
   to the latest release and refreshes the agent and this skill; your adapter is never touched),
   then `npm install` and `npm run bots:quick`. A project on play-bots' `main` (pin ends in `#main`)
