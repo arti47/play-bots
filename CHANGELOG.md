@@ -2,6 +2,39 @@
 
 ## Unreleased (on `main`)
 
+## 1.4.0 — 2026-12-13
+
+Functionality checks — does the app keep working? All new and optional; existing adapters run unchanged.
+
+- **`play-bots explore`** (`lib/explore.js`): a bot taps around at random with no task (untried
+  controls first, odd text in fields, Escape now and then), maps every screen and reports page
+  errors, dead ends (a dialog you can close is not one; after a dead end it restarts), sideways
+  scrolling, controls that changed nothing (note), slow taps, links leaving the app, screens many
+  taps deep (note) and listed screens never reached. Seeded; `--quick` is a stable gate.
+- **`play-bots health`** (`lib/health.js`): old saves in `bots/saves/` still open and keep their
+  data (`health save <name> [--app <old checkout>]` makes one); a new version mid-game (a reload
+  mid-session and between sessions) loses nothing and play carries on; many sessions in a row
+  (memory, elements, saved data, time per session, long tasks); first load on a slow connection
+  against budgets, and offline after one visit when there is a service worker. History in
+  `bots/history/health.json`.
+- **`run --chaos [spikes,clocks,offline,stranger]`**: long hold-ups (order kept), phones with
+  clocks off, phones dropping offline once play has begun, and a stranger probing every place in
+  the data under the security rules (`fakefire.strangerProbe`; `network(mode).public` lists places
+  meant to be open).
+- **Failures are replayed** with the same seed and a picture of every step (`opts.trace`): passing
+  then = **flaky** (shown, doesn't fail the run; `--no-rerun` to skip); failing = real, with a
+  step-by-step trail in the report. Real failures from fresh seeds are saved to
+  `bots/regressions.json`; quick runs replay the newest five (`adapter.regressionsInQuick`),
+  `run --regressions` all of them, `run --forget <id>` removes one. The report lists a problem seen
+  in several modes once at the top.
+- **fakefire:** a one-off read (`once` / `get`) is answered from the server's data plus the
+  device's own pending writes, as Firebase does — it used to read the device's copy, which could
+  still be catching up (found by the chaos hold-ups: a join code looked "invalid"). Hub option
+  `spikes`; `hub.rules`.
+- **Runner hooks:** `opts.afterSession(ctx, i)`, `opts.reloadAt` + `opts.onReload`,
+  `opts.beforeClose`, `opts.extraInit`, `opts.trace` / `traceLength`.
+- `init` adds the scripts `bots:explore` and `bots:health`.
+
 ## 1.3.2 — 2026-12-12
 
 - **The app-update check works.** It faked a deploy by intercepting `service-worker.js` with a

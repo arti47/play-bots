@@ -28,7 +28,7 @@ module.exports = {
   full: { sessions: 2, beats: 6 },
   modeLabel: (m) => (m === "solo" ? "Solo" : m.endsWith("-modular") ? "2 players · a phone each · modular SDK" : "2 players · a phone each"),
   seats: (m) => (!m.includes("-tabs") ? [{ role: "player", seat: 1 }] : [{ role: "player", seat: 1, device: 0 }, { role: "player", seat: 2, device: 1 }]),
-  network: (m) => (m.includes("-tabs") ? { devices: ["P1's phone", "P2's phone"], rulesFile: "database.rules.json", sdk: "**/firebasejs/**", latency: [20, 60] } : null),
+  network: (m) => (m.includes("-tabs") ? { devices: ["P1's phone", "P2's phone"], rulesFile: "database.rules.json", sdk: "**/firebasejs/**", latency: [20, 60], public: ["^/log"] } : null),   // public: the story is open to every signed-in player (run --chaos: the stranger may read it)
   // The modular mode imports the v9+ SDK (firebase-app.js, …): fakefire serves an ES module per file.
   initScript: (m) => (m.endsWith("-modular") ? `(() => { try { localStorage.setItem("coin.sdk", "modular"); } catch (_) {} })();` : ""),
   screenMap: {},

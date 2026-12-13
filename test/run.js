@@ -168,6 +168,9 @@ const quietly = async (fn) => { const log = console.log; console.log = () => {};
     await upB.close();
   }
 
+  // ---- functionality checks (1.4.0): explore, health, chaos, re-run / regressions ----
+  await require("./functional")({ ok, eq, quietly, DEMO });
+
   // ---- init on a fresh project ----
   const fresh = fs.mkdtempSync(path.join(os.tmpdir(), "pb-init-"));
   fs.copyFileSync(path.join(DEMO, "index.html"), path.join(fresh, "index.html"));

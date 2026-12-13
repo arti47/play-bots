@@ -18,16 +18,18 @@ const { makeRules } = require("./rules");
 let nextId = 1;
 const hubs = new Map();
 
-function createHub({ rulesFile = null, rules = null, latency = [30, 90], seed = 1 } = {}) {
+// spikes: { p, ms: [min, max] } — now and then a message is held up much longer (a phone on a bad
+// connection); order per device is kept (a later message never overtakes an earlier one).
+function createHub({ rulesFile = null, rules = null, latency = [30, 90], seed = 1, spikes = null } = {}) {
   const id = "h" + nextId++ + "x" + (seed >>> 0).toString(36);
   const spec = rules || (rulesFile ? JSON.parse(fs.readFileSync(rulesFile, "utf8")) : { rules: { ".read": true, ".write": true } });
   const R = makeRules(spec);
   let s = seed >>> 0 || 1;
   const rand = () => { s = (s * 1664525 + 1013904223) >>> 0; return s / 4294967296; };
-  const delay = () => (Array.isArray(latency) ? latency[0] + rand() * (latency[1] - latency[0]) : +latency || 0);
+  const delay = () => (Array.isArray(latency) ? latency[0] + rand() * (latency[1] - latency[0]) : +latency || 0) + (spikes && rand() < spikes.p ? spikes.ms[0] + rand() * (spikes.ms[1] - spikes.ms[0]) : 0);
 
   const hub = {
-    id, tree: null, denials: [], byPath: {}, clients: new Map(), stats: { writes: 0, denied: 0, reads: 0, events: 0 },
+    id, tree: null, denials: [], byPath: {}, rules: R, clients: new Map(), stats: { writes: 0, denied: 0, reads: 0, events: 0 },
     inflight: 0, _idleWaiters: [],
     base: `/__fakefire/${id}`,
     upDelay: () => delay() / 2,
@@ -103,7 +105,9 @@ function createHub({ rulesFile = null, rules = null, latency = [30, 90], seed = 
       const auth = body.uid ? { uid: body.uid, provider: "anonymous", token: {} } : null;
       const ok = R.canRead(this.tree, body.path, auth, body.q);
       if (!ok) this.denials.push({ t: Date.now(), kind: "read", op: "listen", path: "/" + T.split(body.path).join("/"), uid: body.uid, cid: body.cid, error: "PERMISSION_DENIED" });
-      return { ok };
+      // A one-off read (once / get) is answered from the server's data, as Firebase does — not from
+      // a device's own copy, which may still be catching up.
+      return ok ? { ok, value: T.get(this.tree, T.split(body.path)) } : { ok };
     },
     close() { for (const c of this.clients.values()) { try { c.res && c.res.end(); } catch (_) {} } hubs.delete(this.id); },
   };

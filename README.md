@@ -274,6 +274,51 @@ button that a tester turns on with `?stuck`; it saves what they tapped and saw. 
 `npx play-bots ux stuck <file.json>` checks that screen, or
 `npx play-bots ux drive new --from <file.json>` lets the AI stranger carry on from there.
 
+## Functionality checks — does it keep working?
+
+Four checks every game gets, game-neutral (since 1.4.0):
+
+**Free exploration** (`npm run bots:explore`). A bot taps around at random — no task, untried
+controls first, typing odd text into fields — and maps every screen it reaches. It fails on page
+errors, dead ends (nothing to tap and no way to close) and sideways scrolling; it notes controls
+that changed nothing, slow taps and links that leave the app; from the map it lists how many taps
+each screen took and which screens it never reached (`ux.screens` / `explore.screens`).
+
+```
+npx play-bots explore                 # 8 walks × 80 taps, fresh seeds
+npx play-bots explore --quick         # 3 × 30, fixed seeds
+npx play-bots explore --seed 77 --walks 1 --taps 120    # replay one walk
+```
+
+**Health** (`npm run bots:health`), through your adapter's own session script:
+- **old saves** — every saved game in `bots/saves/` (one per release) opens with no page error,
+  shows a screen, keeps its data across a reload, and passes your `health.check`. Make one per
+  release with `npx play-bots health save <version>` and commit it; `--app <dir>` makes one from
+  an older checkout (`git worktree add <dir> <old commit>`);
+- **a new version mid-game** — a reload in the middle of a session and between sessions: no saved
+  data lost, and play carries on;
+- **many sessions** (`--sessions 50`) — memory, page size, saved-data size and time per session
+  must not keep growing; warns before the browser's storage fills;
+- **speed and offline** — first load on a slow phone connection against budgets
+  (`health.budgets: { loadMs, bytes, requests }`), and with a service worker, that the app opens
+  offline after one visit.
+
+**Harder sync** (`npx play-bots run --chaos`, phone-each modes): messages held up for seconds now
+and then, phones whose clocks are off (+1½ min, −47 s, +1 h, −10 min), phones dropping off the
+network between actions, and at the end a **stranger** — signed in, not in the game — tries to read
+and write every place in the data under your security rules. List places that are meant to be
+open in `network(mode).public: [regex]`. Parts: `--chaos spikes,clocks,offline,stranger`.
+
+**Every bug becomes a test.** A failing mode is played again with the same seed, this time with a
+picture of every step: passing the second time, it is **flaky** (a timing race — reported, not
+failed); failing again, it is real, and its findings come with the steps that led to them. A real
+failure from fresh seeds is saved to `bots/regressions.json` (commit it); a quick run replays the
+newest five (`regressionsInQuick`), `run --regressions` replays them all, `run --forget <id>`
+removes one. Failing exploration walks are saved too (`explore --regressions`).
+
+Reports: `bots/reports/explore/`, `bots/reports/health/`. Kept over time and committed:
+`bots/saves/`, `bots/regressions.json`, `bots/history/health.json`.
+
 ## The AI player
 
 The scripted bots catch breakage. Confusion needs a reader. That reader is the

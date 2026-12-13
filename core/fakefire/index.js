@@ -53,4 +53,29 @@ async function settle(hub, pages, { timeout = 15000, quietMs = 900 } = {}) {
   return false;
 }
 
-module.exports = { createHub, handle, install, settle, setOnline, deviceIdle };
+// A stranger — signed in, but not part of the game — tries to read and write every place in the
+// data (to `depth` levels). Returns [{ kind: "read" | "write", path }] it was allowed. Paths are
+// shortened (ids → …) and listed once. `skip(path)` leaves out places meant to be public.
+function strangerProbe(hub, { depth = 4, skip = () => false } = {}) {
+  const T = require("./tree");
+  const auth = { uid: "pb-stranger-" + hub.id, provider: "anonymous", token: {} };
+  const out = new Map();
+  const short = (p) => "/" + p.map((x, i) => (i > 0 && /^(-[\w-]{10,}|camp_\w+|[0-9A-Za-z_-]{12,})$/.test(x) ? "…" : x)).join("/");
+  const walk = (node, parts) => {
+    if (parts.length) {
+      const p = T.join(parts), key = short(parts);
+      if (!skip("/" + p)) {
+        if (!out.has("read" + key) && hub.rules.canRead(hub.tree, p, auth)) out.set("read" + key, { kind: "read", path: key, example: "/" + p });
+        const probe = T.setAt(T.clone(hub.tree), parts, T.store("pb-probe", Date.now()));
+        if (!out.has("write" + key) && (hub.rules.canWrite(hub.tree, probe, p, auth) && !hub.rules.validates(hub.tree, probe, p, auth) || hub.rules.canWrite(hub.tree, hub.tree, p, auth) && !hub.rules.validates(hub.tree, hub.tree, p, auth))) out.set("write" + key, { kind: "write", path: key, example: "/" + p });
+      }
+    }
+    if (parts.length < depth && node && typeof node === "object") for (const k of Object.keys(node).slice(0, 40)) walk(node[k], parts.concat(k));
+  };
+  walk(hub.tree, []);
+  // Report the highest place only: if /a is open, /a/b is too.
+  const list = [...out.values()];
+  return list.filter((x) => !list.some((y) => y !== x && y.kind === x.kind && x.path.startsWith(y.path + "/")));
+}
+
+module.exports = { createHub, handle, install, settle, setOnline, deviceIdle, strangerProbe };

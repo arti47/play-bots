@@ -28,6 +28,13 @@ description: How this project's play bots work (play-bots {{VERSION}}, adapter b
   add one (README "UX bots"). The `ux-stranger` agent plays as a newcomer from the screen only
   (`npx play-bots ux drive …`). Fix stuck points in the app, not by loosening the checks; use
   `ux.accept` only for a finding the owner has accepted.
+- **Functionality checks:** `npm run bots:explore` (a bot taps around at random and maps every
+  screen: page errors, dead ends, unreached screens) · `npm run bots:health` (old saves in
+  `bots/saves/`, a new version mid-game, many sessions, speed + offline) · `npx play-bots run
+  --chaos` (phone-each: hold-ups, clocks off, offline phones, a stranger probing the security
+  rules). Failures are replayed with pictures (flaky or real); real ones are saved to
+  `bots/regressions.json` and replayed by quick runs. Commit `bots/saves/`,
+  `bots/regressions.json`, `bots/history/`.
 - **Update play-bots:** `npx --yes github:arti47/play-bots init --update` (moves the version pin
   to the latest release and refreshes the agent and this skill; your adapter is never touched),
   then `npm install` and `npm run bots:quick`. A project on play-bots' `main` (pin ends in `#main`)

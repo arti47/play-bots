@@ -146,7 +146,10 @@
     once(event, cb) {
       return readUp(this._path, this._q).then((r) => {
         if (!r || !r.ok) { const e = new Error("permission_denied at /" + this._path); e.code = "PERMISSION_DENIED"; throw e; }
-        const snap = new DataSnapshot(this._path, T.query(T.get(S.visible, T.split(this._path)), this._q));
+        // The server's answer for this place, with this device's own unsent / unacknowledged writes on top.
+        let view = S.visible;
+        if (r.value !== undefined) { const parts = T.split(this._path); view = T.setAt(T.clone(S.server), parts, T.clone(r.value)); for (const w of S.pending) for (const p of w.puts) view = T.setAt(view, T.split(p.path), T.clone(p.value)); }
+        const snap = new DataSnapshot(this._path, T.query(T.get(view, T.split(this._path)), this._q));
         if (cb) cb(snap);
         return snap;
       });

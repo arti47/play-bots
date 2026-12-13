@@ -14,11 +14,11 @@ function terminal(results, { game, seedNote }) {
     const byType = {};
     r.findings.forEach((f) => { byType[f.type] = (byType[f.type] || 0) + 1; });
     const kinds = Object.entries(byType).map(([k, n]) => `${n} ${k}`).join(", ") || "clean";
-    lines.push(`[bots:${r.mode}] ${r.pass ? "✓ pass" : "✗ FAIL"} — ${r.steps} actions, ${(r.ms / 1000).toFixed(1)}s, seed ${r.seed} — ${kinds}`);
+    lines.push(`[bots:${r.mode}] ${r.flaky ? "~ flaky" : r.pass ? "✓ pass" : "✗ FAIL"} — ${r.steps} actions, ${(r.ms / 1000).toFixed(1)}s, seed ${r.seed} — ${kinds}`);
     r.findings.filter((f) => f.type !== "note").slice(0, 8).forEach((f) => lines.push(`    ✗ ${f.type}: ${f.message}${f.count > 1 ? ` (×${f.count})` : ""}${f.bot ? ` — ${f.bot}` : ""}`));
   }
-  const failed = results.filter((r) => !r.pass).length;
-  lines.push(`\n${failed ? "BOTS FAILED" : "BOTS PASSED"} — ${results.length - failed}/${results.length} modes clean (${game})${seedNote ? " · " + seedNote : ""}`);
+  const failed = results.filter((r) => !r.pass).length, flaky = results.filter((r) => r.flaky).length;
+  lines.push(`\n${failed ? "BOTS FAILED" : "BOTS PASSED"} — ${results.length - failed}/${results.length} modes clean (${game})${flaky ? ` · ${flaky} flaky (failed once, passed on replay)` : ""}${seedNote ? " · " + seedNote : ""}`);
   return lines.join("\n");
 }
 
@@ -34,14 +34,24 @@ function coverageCard(s) {
     <div class="tw"><table class="seats"><thead><tr><th>Rule</th><th>Status</th><th>Source</th></tr></thead><tbody>${s.rows.map((x) => `<tr><td><b>${esc(x.id)}</b><br>${esc(x.rule)}${x.why ? `<br><small>${esc(x.why)}</small>` : ""}</td><td>${tag(x)}</td><td>${esc(x.cite)}</td></tr>`).join("")}</tbody></table></div></section>`;
 }
 
+// The same problem in several modes, listed once at the top.
+function across(results) {
+  const m = new Map();
+  for (const r of results) for (const f of r.findings) { if (f.type === "note") continue; const k = f.type + "|" + f.message; if (!m.has(k)) m.set(k, { f, modes: [] }); m.get(k).modes.push(r.mode); }
+  const many = [...m.values()].filter((x) => x.modes.length > 1);
+  return many.length ? `<section class="mode"><header><h2>Seen in several modes</h2></header><ul class="fl">${many.map((x) => `<li class="f t-${esc(x.f.type)}"><b>${esc(x.f.message)}</b><div class="fd">${x.modes.map(esc).join(" · ")}</div></li>`).join("")}</ul></section>` : "";
+}
+
 function html(results, { game, title, cmd, cover }) {
   const total = results.length, ok = results.filter((r) => r.pass).length;
   const when = new Date().toISOString().replace("T", " ").slice(0, 16) + " UTC";
   const modeCard = (r) => {
     const fails = r.findings.filter((f) => f.type !== "note"), notes = r.findings.filter((f) => f.type === "note");
-    const finding = (f) => `<li class="f t-${f.type}"><span class="ft">${esc(TYPE_LABEL[f.type] || f.type)}</span><b>${esc(f.message)}</b>${f.count > 1 ? ` <span class="cnt">×${f.count}</span>` : ""}<div class="fd">${f.bot ? `${esc(f.bot)} · ` : ""}${f.device ? `${esc(f.device)} · ` : ""}step ${f.step}${f.detail ? ` · ${esc(f.detail)}` : ""}</div>${f.shot ? `<details><summary>Screenshot</summary><img loading="lazy" src="${esc(f.shot)}" alt="Screen at the finding"></details>` : ""}</li>`;
+    const finding = (f) => `<li class="f t-${f.type}"><span class="ft">${esc(TYPE_LABEL[f.type] || f.type)}</span><b>${esc(f.message)}</b>${f.count > 1 ? ` <span class="cnt">×${f.count}</span>` : ""}<div class="fd">${f.bot ? `${esc(f.bot)} · ` : ""}${f.device ? `${esc(f.device)} · ` : ""}step ${f.step}${f.detail ? ` · ${esc(f.detail)}` : ""}</div>${f.trail && f.trail.length ? `<details open><summary>What happened, step by step</summary><div class="trail">${f.trail.map((x, i) => `<figure${i === f.trail.length - 1 ? ` class="hit"` : ""}><a href="${esc(x.shot)}"><img loading="lazy" src="${esc(x.shot)}" alt=""></a><figcaption>${esc(x.label)}</figcaption></figure>`).join("")}</div></details>` : f.shot ? `<details><summary>Screenshot</summary><img loading="lazy" src="${esc(f.shot)}" alt="Screen at the finding"></details>` : ""}</li>`;
     return `<section class="mode ${r.pass ? "pass" : "fail"}" id="m-${esc(r.mode)}">
-      <header><h2>${esc(r.label)}</h2><span class="badge">${r.pass ? "Pass" : "Fail"}</span></header>
+      <header><h2>${esc(r.label)}</h2><span class="badge">${r.flaky ? "Flaky" : r.pass ? "Pass" : "Fail"}</span></header>
+      ${r.flaky ? `<p class="meta flaky">Failed once, then passed when replayed with the same seed: the failure depends on timing (a race in the app, or a check that reads too early). Findings from the failed try are shown.</p>` : r.confirmed ? `<p class="meta">Replayed with the same seed: it failed again (the pictures below are from the replay).</p>` : ""}
+      ${r.regression ? `<p class="meta">Saved regression <code>${esc(r.regression)}</code> (bots/regressions.json).</p>` : ""}
       <p class="meta">${r.steps} actions · ${(r.ms / 1000).toFixed(1)} s · seed <code>${r.seed}</code> · replay: <code>${esc(cmd)} --modes ${esc(r.mode)} --seed ${r.seed}</code></p>
       ${r.sync ? `<p class="meta">A phone each, synced through the stand-in Firebase: ${r.sync.writes} writes (${r.sync.denied} refused) · ${r.sync.events} deliveries · network delay ${esc(r.sync.latency.join("–"))} ms</p>` : ""}
       <table class="seats"><thead><tr><th>Seat</th><th>Style</th><th>Hero</th><th>Made by</th>${r.devices ? "<th>Device</th>" : ""}</tr></thead><tbody>${r.bots.map((b) => `<tr><td>${esc(b.name)}</td><td>${esc(b.style)}</td><td>${esc(b.hero)}</td><td>${esc(b.made)}</td>${r.devices ? `<td>${esc(b.device)}</td>` : ""}</tr>`).join("")}</tbody></table>
@@ -62,10 +72,12 @@ h1{margin:0 0 4px}.sub{color:var(--soft);margin:0 0 16px}.sum{display:flex;flex-
 .meta,.fd,.cnt,.stats{color:var(--soft);font-size:.9rem}code{font-size:.85rem;overflow-wrap:anywhere}.seats{border-collapse:collapse;width:100%;margin:8px 0;font-size:.92rem}.seats td,.seats th{border-bottom:1px solid var(--line);padding:4px 6px;text-align:left}
 .stats{display:flex;flex-wrap:wrap;gap:12px}.fl{padding-left:0;list-style:none}.f{border-left:4px solid var(--warn);padding:6px 10px;margin:6px 0;background:color-mix(in srgb,var(--line) 25%,transparent);border-radius:0 8px 8px 0;overflow-wrap:anywhere}.f.t-error,.f.t-rules,.f.t-invariant,.f.t-sync{border-color:var(--bad)}.f.t-note{border-color:var(--soft)}.ft{display:inline-block;font-size:.78rem;text-transform:uppercase;letter-spacing:.04em;color:var(--soft);margin-right:6px}
 .st{font-size:.85rem;white-space:nowrap}.st.ok{color:var(--ok)}.st.idle,.st.gap{color:var(--bad)}.st.man{color:var(--warn)}.tw{overflow-x:auto}.cov small{color:var(--soft)}
+.trail{display:flex;gap:6px;overflow-x:auto;padding:6px 0}.trail figure{margin:0;flex:0 0 auto;width:140px}.trail img{width:140px;margin:0}.trail figcaption{font-size:.75rem;color:var(--soft)}.trail .hit img{border:2px solid var(--bad)}.flaky{color:var(--warn)}
 .f img{max-width:100%;border:1px solid var(--line);border-radius:8px;margin-top:6px}.clean{color:var(--ok)}details{margin:8px 0}summary{cursor:pointer;color:var(--acc)}.story li,.tl li{margin:2px 0;overflow-wrap:anywhere}.story small{display:block;color:var(--soft);font-size:.82rem}.tl span{color:var(--soft);display:inline-block;min-width:3.5em}.tl .flag{color:var(--bad)}
 </style></head><body><main>
 <h1>${esc(title)}</h1><p class="sub">${esc(game)} · ${ok}/${total} modes clean · ${esc(when)}</p>
 <ul class="sum">${results.map((r) => `<li class="${r.pass ? "pass" : "fail"}"><a href="#m-${esc(r.mode)}"><b>${r.pass ? "✓" : "✗"}</b> ${esc(r.label)}</a></li>`).join("")}</ul>
+${across(results)}
 ${coverageCard(cover)}
 ${results.map(modeCard).join("")}
 </main></body></html>`;

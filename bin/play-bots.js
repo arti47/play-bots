@@ -3,6 +3,8 @@
      play-bots init [--game <name>] [--update] [--main] [--no-install]   set up this project
      play-bots run [options]                                    play every mode and write a report (play-bots run --help)
      play-bots mutate [options]                                 plant each of the adapter's mutants and check the referee catches it (play-bots mutate --help)
+     play-bots explore [options]                                a bot taps around at random and maps every screen (play-bots explore --help)
+     play-bots health [options]                                 old saves, a new version mid-game, many sessions, speed + offline (play-bots health --help)
      play-bots drive <step> …                                   the AI player's one-beat-at-a-time driver (play-bots drive help)
      play-bots ux [options]                                     the UX bots: personas play your tasks; where do people get stuck? (play-bots ux help)
      play-bots ux drive <step> …                                the AI stranger's screen-only driver (play-bots ux drive help)
@@ -56,6 +58,8 @@ async function main() {
     if (rest.includes("--help") || rest.includes("-h")) { console.log(require("fs").readFileSync(require.resolve("../lib/mutate.js"), "utf8").split("*/")[0].replace(/^\/\*\s*/, "")); return 0; }
     return require("../lib/mutate").main(rest);
   }
+  if (cmd === "explore") return require("../lib/explore").main(rest);
+  if (cmd === "health") return require("../lib/health").main(rest);
   if (cmd === "drive") return require("../lib/drive").main(rest);
   if (cmd === "ux") return require("../lib/ux").main(rest);
   if (cmd === "init") return require("../lib/init").main(rest);

@@ -98,6 +98,13 @@ Phones are compared after the network goes quiet.
 `init`) plays a session through the driver (`play-bots drive …`), pressing controls by their visible
 label. It reports what a person would find confusing — what scripted bots can't judge.
 
+**Functionality checks (1.4.0).** `play-bots explore` taps around at random and maps every screen
+(page errors, dead ends, unreached screens). `play-bots health` checks that old saves still open, a
+new version mid-game loses nothing, many sessions don't keep growing, and the first load and
+offline work. `run --chaos` adds hold-ups, wrong clocks, phones dropping offline and a stranger
+probing the security rules. Every failing mode is replayed with pictures (flaky or real), and real
+failures are saved as regression tests that quick runs replay.
+
 **Install / update.** `npx --yes github:arti47/play-bots init` sets up any project. A Claude Code
 plugin in this repo gives `/play-bots:install` and `/play-bots:port` in every project.
 
@@ -127,6 +134,7 @@ were first built), then when the bots were lifted into this repo.
 | Where it lives | **One place:** this public repo, `arti47/play-bots`. Projects install it as a **GitHub dev dependency** — no npm publishing. Default: **pinned to a release tag**. A project may instead **follow `main`** (`init --main`, script `bots:update`): the owner chose this for dragonbane-player on 2026-11-28. |
 | Install command | **Both:** a terminal command (`npx --yes github:arti47/play-bots init`) and a **Claude Code plugin** (`/play-bots:install`, `/play-bots:port`). |
 | Visibility | Public repository. |
+| Functionality / rules / UI / UX upgrade (2026-12-13) | Owner picked **all 24** proposed checks, delivered in four stages, each a release then turned on for Dragonbane: **1 functionality** (explore, old saves, update mid-game, long sessions, harder sync, speed, bugs → tests, flaky re-run, replays) — done in 1.4.0; **2 rules** (rules table with pages, dice fairness, random-state testing, rulebook examples, edge values, data mutants); **3 UI** (approved screenshots, longer-text stress, consistency, odd screens); **4 UX** (learning curve, interruption recovery, keyboard/voice, rulebook words, trends). **Trend history and approved screenshots are committed in each game's repo** (`bots/history/`, `bots/saves/`, `bots/regressions.json`), not kept only on the machine. A flaky failure (passes on replay) is reported, not failed. |
 | Licence | **None, by the owner's choice** (2026-11-28). The repo is public for easy installs; it is for the owner's own projects. Do not add a licence unless the owner asks. |
 
 ---
@@ -136,7 +144,11 @@ were first built), then when the bots were lifted into this repo.
 | Path | What it is |
 |---|---|
 | `package.json` | name `play-bots`, `version` (the release), `bin.play-bots`, `main: core/index.js`, dependency `playwright-core`, `files` list (what installs into projects). **No `exports` field** — projects deep-require `play-bots/core/...` and `play-bots/lib/...`. |
-| `bin/play-bots.js` | CLI dispatcher: `init`, `run`, `drive`, `ux`, `mutate`, `latest`, `doctor`, `version`, help. |
+| `bin/play-bots.js` | CLI dispatcher: `init`, `run`, `explore`, `health`, `drive`, `ux`, `mutate`, `latest`, `doctor`, `version`, help. |
+| `lib/explore.js` | `play-bots explore` (§6.3): random walks over the real screen, the screen map (fewest taps), findings, `--regressions`. Exports `main`, `walk`, `depths`. |
+| `lib/health.js` | `play-bots health` (§6.3): saves (+ `health save`), update mid-game, soak, speed + offline; history. Exports `main`, `lost`. |
+| `lib/regress.js` | `bots/regressions.json`: `load`, `add(root, "run" \| "explore", entry)`, `forget(root, id)`. |
+| `lib/page.js` | Shared HTML bits for the explore / health reports (`frame`, `card`, `trail`). |
 | `lib/ux.js` | `play-bots ux` (§6.2): personas play `ux.tasks`, per-tap checks, budgets, interruptions, undo, update check, axe, baselines, A/B, `replay` / `--shrink`, `stuck`, `install-stuck`, `compare`. Exports `main`, `playTask`. |
 | `lib/ux-report.js` | The UX report (HTML + `results.json`) and `bots/reports/ux-history.json` (ease trend). |
 | `lib/ux-drive.js` | `play-bots ux drive`: the AI stranger's screen-only driver — a small daemon (`bots/.ux-drive/server.json`) the CLI talks to; sessions saved to `bots/reports/ux-ai/`. |
@@ -172,6 +184,7 @@ were first built), then when the bots were lifted into this repo.
 | `skills/install/SKILL.md`, `skills/port/SKILL.md` | Plugin skills → `/play-bots:install`, `/play-bots:port`. |
 | `examples/coin-quest/` | A tiny demo game + the smallest complete adapter (solo + a phone each, referee, invariant, drive hooks). Used by the self-test. |
 | `test/run.js` | Self-test (`npm test`, §11). |
+| `test/functional.js` | The functionality checks' self-test (explore, health, chaos, re-run / regressions), called from `run.js`. |
 | `README.md` | User-facing: install, run, phone each, porting, AI player. Keep it in step with this file. |
 | `CHANGELOG.md` | One entry per release. |
 
@@ -219,6 +232,10 @@ Several adapters in one project → `--game <name>` (or `BOTS_GAME` for drive).
 | `drive` | | Driver hooks (§7). |
 | `rules` | | The **rules inventory** (§6.1): `[{ id, rule, cite?, status: "checked" \| "manual" \| "gap", why? }]`, one entry per rule the rulebook defines. Without it the report says coverage is unknown. |
 | `mutants` | | Planted bugs for `play-bots mutate` (§6.1): `[{ id, rule, file, find, replace, modes? }]`. |
+| `explore` | | §6.3: `{ avoid: [regex], screens: [names], maxTaps, slowMs, text: [strings], accept: [{ kind, screen? }] }`. |
+| `health` | | §6.3: `{ mode, sessions, saves: dir, check: pageFnSource → [problems], updateAtStep, update: { sw }, budgets: { loadMs, bytes, requests, storageBytes } }`. |
+| `regressionsInQuick` | | How many saved regressions a quick run replays (default 5, newest). |
+| `network(mode).public` | | Regexes of data paths meant to be open to anyone signed in (the `--chaos` stranger skips them). |
 
 **Tags in the app:** `data-bot="name"` on every control a player uses and every number a referee
 needs; readings as `data-bot-*` attributes on the same element (`Screen.read` returns them
@@ -278,6 +295,11 @@ hub denials, invariants and the write-storm check.
 | `--out dir` | Where the report goes. |
 | `--quiet` | Less output. |
 | `--root dir` | The project folder. |
+| `--chaos [parts]` | Phone-each modes: `spikes` (a message now and then held up 0.8–3 s, order kept), `clocks` (devices' `Date` off by 0, +95 s, −47 s, +1 h, −10 min), `offline` (a phone drops off for 2–5 actions, only once `ctx.mem.session` is set — joining needs the network; `settle` brings everyone back), `stranger` (probe at the end). Default all. |
+| `--regressions` | Replay only the saved `run` regressions (each with its own seed and opts). |
+| `--no-regressions` | A quick run skips the saved regressions. |
+| `--no-rerun` | Don't replay a failing mode. |
+| `--forget <id>` | Remove a saved regression. |
 | `--strict-coverage` | Also fails when a `checked` rule's check never ran, a `ctx.verify` id is missing from the inventory, the inventory is invalid, or there is none. |
 
 Exit codes: 0 when everything is clean, 1 when a mode failed (or coverage, with `--strict-coverage`), 2 on bad input or a crash.
@@ -340,6 +362,44 @@ attention competitors. Fail findings exit 1, so a consumer may run the UX bots i
 
 ---
 
+### 6.3 Functionality checks (since 1.4.0)
+
+**Why:** a clean scripted run only proves the paths the flows take. The owner asked for checks any
+game gets (2026-12-13): screens nobody scripted, data surviving versions and long play, worse
+networks, and every bug turned into a test.
+
+- **Explore** (`lib/explore.js`): each walk is a fresh context (half with the adapter's
+  `initScript`, half a true first launch); it reads controls with `core/ux/observe.js` and taps by
+  index (`__ux.tapAt`), weighting untried `(screen, label)` pairs 6:1, skipping the current tab and
+  `explore.avoid` (+ sign/log out); fields get odd text (`explore.text`), selects a random option;
+  native dialogs accepted or dismissed at random; popups closed; leaving the origin is noted and the
+  walk goes home. Screen names are the UX signature with numbers folded (`Skills 3` = `Skills`).
+  A "changed nothing" tap is measured without focus (title, URL, text length, element count, field
+  values). Fail: `error`, `dead-end` (not a closable dialog; the walk restarts), `overflow`. Warn:
+  `slow`, `unreached`. Note: `dead-tap` (twice), `off-site`, `deep` (fewest taps *seen*, > `maxTaps`).
+  Failing walks (not `--quick`, not replays) → `regressions.json` `explore`.
+- **Health** (`lib/health.js`) plays the adapter's session script through `runMode` on a one-device
+  mode (`health.mode`, else the first non-network quick mode), seed 3000, quick opts, each part in
+  its own `outDir/<part>`. *Saves*: a save is `{ version, at, mode, seed, storage }` (localStorage);
+  loaded by an init script once per tab (`sessionStorage` flag); checked: no page error, controls
+  on screen, `health.check`, nothing lost (`lost()`: key gone, or a value > 200 chars cut below
+  half; `pb.` / `bots.` keys ignored) across a reload. *Update*: `opts.reloadAt` (default step 12)
+  + after session 1; the `ux.update.sw` file is stamped through `override` (service workers are
+  blocked in runs — the reload is what matters); data lost = `invariant`; stalls after are reported
+  as "play couldn't carry on". *Soak*: per session CDP `JSHeapUsedSize` after GC, `Nodes`, storage
+  bytes, ms, long tasks > 200 ms; warn when the last third vs the first third grows (memory > +15 MB
+  and ×1.5; elements > +2000 and ×2; time > +3 s and ×1.8) or storage nears 5 MB. *Speed*: CDP
+  throttle 150 ms / 200 KB/s down; budgets default 6 s, 6 MB, 150 requests (warn); offline: a context
+  with service workers, wait for a controller, go offline, reload, settle — empty = fail.
+- **Chaos** (runner, `opts.chaos`): see the run option. The stranger probe walks the hub's tree to
+  depth 4 and asks `hub.rules` whether `pb-stranger-<hub>` may read, or write (a probe value or the
+  same data, `.validate` included); reports the highest open place per kind, ids shortened.
+- **Re-run / regressions / trail** (`lib/run.js`, runner): a failing result is played again with the
+  same seed and `opts.trace` (a screenshot after every action, the last `traceLength` (8) kept per
+  run, plus the finding's own picture) into `outDir/replay`; pass → `flaky: true, pass: true`;
+  fail → the replay result replaces it (`confirmed`). Not on `--quick` or `--seed` runs, a real
+  failure → `regressions.json` `run` (`{ id, key: mode@seed, mode, seed, opts: { sessions, chaos? }, found, added, lastSeen? }`).
+
 ## 7. The driver (`play-bots drive`) and its hooks
 
 **Built-in steps:**
@@ -379,6 +439,7 @@ route. Each call reloads the page, restores the storage, uses dice seed `seed×1
 - Child order is integer keys numerically first, then strings.
 - Queries: `orderByChild` + `equalTo`, `orderByKey`, `limitToLast`, `limitToFirst`.
 - `{".sv":"timestamp"}` becomes the server time.
+- A hub may hold up a message now and then (`spikes: { p, ms }`, `run --chaos`); a device's order is kept.
 
 **Rules (`rules.js`):**
 - `.read` and `.write` cascade: the first rule that grants, from the root down to the path, wins.
@@ -406,7 +467,9 @@ route. Each call reloads the page, restores the storage, uses dice seed `seed×1
   dropped on its echoed `op`, or by the snapshot's `acked` after a reconnect.
 - A refused write rolls back, rejects with `code: "PERMISSION_DENIED"`, and logs a `FIREBASE WARNING`.
 - A listener on an unreadable path never fires (it calls `cancel`).
-- `once` resolves after the snapshot.
+- `once` / `get` resolve after the snapshot, with **the server's value** for that place (the read
+  reply carries it) plus this device's own pending writes — never the device's copy, which may
+  still be catching up (since 1.4.0). A listener's first answer still comes from the device's copy.
 - Anonymous auth only. The uid persists in `localStorage["fakefire.uid"]`. Signing in again fires
   no auth event.
 - Offline (`setOnline(false)`): writes queue and apply locally. Back online: a new stream, then the
@@ -425,6 +488,7 @@ route. Each call reloads the page, restores the storage, uses dice seed `seed×1
 
 **Node side:**
 - `hub.denials` is surfaced as `sync` findings.
+- `strangerProbe(hub, { depth, skip })` → `[{ kind, path, example }]` a stranger may read / write.
 - `hub.byPath` and `hub.stats` go to the report.
 - `FAKEFIRE_LOG=file` writes every write as a JSON line.
 
@@ -451,7 +515,8 @@ The command is `npx --yes github:arti47/play-bots init`. Options: `--game <name>
 - `playwright-core` is added unless the project already has a Playwright package.
 - Scripts: `bots` = `play-bots run` (it also replaces an old `node bots/run.js` script),
   `bots:quick` = `play-bots run --quick`, `bots:ux` = `play-bots ux`, `bots:ux:all` =
-  `play-bots ux --personas all` (and `prebots:ux` = the latest step on `--main`).
+  `play-bots ux --personas all`, `bots:explore` = `play-bots explore`, `bots:health` = `play-bots health`
+  (and `prebots:ux` / `prebots:explore` / `prebots:health` = the latest step on `--main`).
 
 **Starter adapter:** `bots/adapters/<game>/` from the templates, **only if `index.js` is
 missing**. Your adapter is never overwritten.
@@ -514,7 +579,7 @@ code (step 2 below). Work in progress goes on a branch, not `main`.
 
 ## 11. Self-test (`npm test` → `test/run.js`)
 
-`npm install` first; it needs a Chromium (§4 `env.js`). There are 65 checks:
+`npm install` first; it needs a Chromium (§4 `env.js`). There are 93 checks:
 - **Data model:** empty objects dropped, arrays, sparse keys, SDK validation throws, null prunes.
 - **Rules:** own entry yes, others' no, GM-only node, no auth means no read.
 - **Write order:** an early write is held, then applied in order; a held write's promise waits; a read waits for earlier writes.
@@ -532,6 +597,13 @@ code (step 2 below). Work in progress goes on a branch, not `main`.
   answers aren't "no primary"; closed `<details>` contents are off screen; `color-mix()` colours; ease; persona sets; the demo's tasks pass for a newbie
   and at 200% text and the report is written; the update check sees an app's prompt after a server-served
   new service worker, and still reports an app that never prompts.
+- **Functionality (`test/functional.js`):** explore finds a page error, a dead-end dialog, a dead
+  tap, maps screens with the fewest taps, reports an unreached screen, saves and replays a failing
+  walk; health keeps a save, passes a clean app (save, update, 6 sessions, speed) and fails one
+  that wipes an old save; the stranger probe reports only open places (and skips public ones);
+  `once()` answers from the server while the phone lags; the demo plays clean under every chaos
+  part; a failing mode is replayed (real → trail pictures in the report, saved regression replayed
+  by a quick run; first-try-only → flaky, passes); `--forget`.
 - **init:** the pin, the scripts (incl. `bots:ux`), the starter adapter, both agents, the skill and `.gitignore`;
   `--update` leaves the adapter alone; the starter adapter plays an app straight away.
 - **Driver:** `new`, `do` plus an adapter verb, state carried between calls.
@@ -558,6 +630,12 @@ Add a row when a project starts using play-bots. Before a major release, check e
   Firestore, Supabase or a custom server, build a stand-in with the same shape: a hub routed by
   `env.serve`, plus a client served in place of the SDK.
 - **Driver:** plays one device only (no networked modes).
+- **Upgrade stages 2–4** (§3, 2026-12-13): rules (rules table with pages, dice fairness, random
+  states, rulebook examples, edge values, data mutants), UI (approved screenshots, longer text,
+  consistency, odd screens), UX (learning curve, interruptions, keyboard/voice, rulebook words,
+  trends) — not built yet.
+- **Explore** sees only what `observe.js` counts as a control (no canvas games, no gestures).
+- **Health / soak** measures memory with Chromium's CDP only.
 - **Timing:** phone-each runs replay each bot's *choices* from the seed. Timing between tabs can
   change the exact story.
 - **Licence:** none, by choice (§3).
