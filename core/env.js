@@ -3,6 +3,7 @@
 const fs = require("fs");
 const http = require("http");
 const path = require("path");
+const zlib = require("zlib");
 const { chromium } = require("playwright-core");
 
 const TYPES = { ".html": "text/html", ".js": "application/javascript", ".mjs": "application/javascript", ".css": "text/css", ".json": "application/json", ".svg": "image/svg+xml", ".woff2": "font/woff2", ".png": "image/png", ".webmanifest": "application/manifest+json" };
@@ -24,7 +25,14 @@ function serve(root) {
         if (err) { res.writeHead(404); res.end("not found"); return; }
         const fn = overrides.get(p);
         if (fn) data = Buffer.from(String(fn(data.toString("utf8"))));
-        res.writeHead(200, { "Content-Type": TYPES[path.extname(p)] || "text/plain" });
+        const type = TYPES[path.extname(p)] || "text/plain";
+        // Text is sent compressed when the browser asks, as every real host does (GitHub Pages, Firebase Hosting…),
+        // so a speed check measures what a player downloads.
+        if (/text|javascript|json|svg|manifest/.test(type) && /\bgzip\b/.test(req.headers["accept-encoding"] || "")) {
+          res.writeHead(200, { "Content-Type": type, "Content-Encoding": "gzip", Vary: "Accept-Encoding" });
+          res.end(zlib.gzipSync(data)); return;
+        }
+        res.writeHead(200, { "Content-Type": type });
         res.end(data);
       });
     });

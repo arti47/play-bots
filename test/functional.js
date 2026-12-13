@@ -89,6 +89,18 @@ module.exports = async function functional({ ok, eq, quietly, DEMO }) {
     await new Promise((r) => setTimeout(r, 300));
     const got = await b.evaluate(async () => (await firebase.database().ref("codes/k").once("value")).val());
     ok("fakefire: once() answers from the server, not a phone's copy that is still catching up", got === "camp1", String(got));
+    // A phone whose clock is an hour fast stamps its not-yet-sent writes with server time (like the SDK's offset).
+    const fast = await browser.newPage();
+    await fast.addInitScript(`(() => { const D = Date, now = D.now.bind(D); class F extends D { constructor(...a) { if (a.length) super(...a); else super(now() + 3600000); } static now() { return now() + 3600000; } } window.Date = F; })();`);
+    const quick = ff.createHub({ latency: [10, 20] });
+    await ff.install(fast, quick); await fast.goto(url + "/index.html"); await fast.evaluate(() => firebase.auth().signInAnonymously());
+    await new Promise((r) => setTimeout(r, 400));
+    const stamped = await fast.evaluate(async () => { const ref = firebase.database().ref("t/x"); let v = null; ref.on("value", (s) => { v = s.val(); }); await new Promise((r) => setTimeout(r, 300)); ref.set(firebase.database.ServerValue.TIMESTAMP); return v; });   // the local, not-yet-acknowledged value
+    ok("fakefire: a phone with a wrong clock stamps server time (its clock corrected by the server's offset)", Math.abs(stamped - Date.now()) < 5000, String(stamped - Date.now()));
+    quick.close();
+    // The test server compresses text like a real host.
+    const gz = await new Promise((res) => require("http").get(url + "/index.html", { headers: { "accept-encoding": "gzip" } }, (r) => { r.resume(); res(r.headers["content-encoding"]); }));
+    ok("serve: text is sent gzip-compressed when the browser asks (like real hosting)", gz === "gzip", String(gz));
     slow.close(); await browser.close(); server.close();
     // The demo plays clean through every chaos part (hold-ups, clocks off, a phone dropping offline, the stranger).
     const run = require("../lib/run");

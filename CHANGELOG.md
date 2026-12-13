@@ -2,6 +2,15 @@
 
 ## Unreleased (on `main`)
 
+## 1.4.1 — 2026-12-13
+
+- **fakefire: server time on a phone with a wrong clock.** A device's not-yet-acknowledged
+  `ServerValue.TIMESTAMP` and its push ids now use its clock corrected by the server's offset (the
+  snapshot carries the hub's `now`), as the SDK does. Before, a phone 10 minutes slow briefly put its
+  own new line 10 minutes back in a time-ordered list (`--chaos clocks`, found in Dragonbane).
+- **Speed is measured like real hosting:** the static server gzips text when the browser asks.
+  Dragonbane's first load on a slow connection went from 7.7 s (uncompressed) to 3.5 s.
+
 ## 1.4.0 — 2026-12-13
 
 Functionality checks — does the app keep working? All new and optional; existing adapters run unchanged.

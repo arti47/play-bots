@@ -131,7 +131,7 @@ function handle(req, res) {
     if (c.timer) { clearTimeout(c.timer); c.timer = null; }
     res.writeHead(200, { "Content-Type": "text/event-stream", "Cache-Control": "no-cache", Connection: "keep-alive" });
     res.write(": connected\n\n");
-    hub.send(c, "snapshot", { tree: hub.tree, acked: c.nextSeq - 1 });
+    hub.send(c, "snapshot", { tree: hub.tree, acked: c.nextSeq - 1, now: Date.now() });
     req.on("close", () => { if (c.res === res) { c.res = null; c.connected = false; } });
     return true;
   }

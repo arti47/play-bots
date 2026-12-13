@@ -163,7 +163,7 @@ were first built), then when the bots were lifted into this repo.
 | `lib/init.js` | `play-bots init` — set up / update a project (§9). |
 | `lib/latest.js` | `play-bots latest` — on a `#main` pin, install the newest main into `node_modules` (`--no-save`) before a test or bot run; no network → keep the installed copy; `PLAY_BOTS_LATEST=0` skips. Exports `main(argv, {root})`. |
 | `core/index.js` | Library exports (`runAll`, `Screen`, `fakefire`, `report`, `run/drive/init` …). |
-| `core/env.js` | Static server (routes `/__fakefire/*` to the hubs; `override(path, fn)` rewrites one file as it is sent — the UX update check's "new version"), Chromium resolution (`CHROMIUM_BIN` → Playwright's → any `chromium-*/chrome-linux{,64}/chrome` under `PLAYWRIGHT_BROWSERS_PATH` or `/opt/pw-browsers`), seeded `Math.random` for pages. |
+| `core/env.js` | Static server (routes `/__fakefire/*` to the hubs; `override(path, fn)` rewrites one file as it is sent — the UX update check's "new version"; text is gzip-compressed when the browser asks, as real hosting does, so `health` speed measures what a player downloads), Chromium resolution (`CHROMIUM_BIN` → Playwright's → any `chromium-*/chrome-linux{,64}/chrome` under `PLAYWRIGHT_BROWSERS_PATH` or `/opt/pw-browsers`), seeded `Math.random` for pages. |
 | `core/runner.js` | Devices, seats, styles, `makeContext` (the ctx API, §6), `runMode`, `runAll`, finding types. |
 | `core/screen.js` | `Screen`: tap / type / check / choose / read / all / has / count / waitFor / closeDialogs / toasts / shot through the screen map. |
 | `core/styles.js` | The four play styles: intent weights, push chance, rest threshold, chaos rate. |
@@ -462,7 +462,9 @@ route. Each call reloads the page, restores the storage, uses dice seed `seed×1
 
 **Client (`client.js`):**
 - A local write applies at once and fires this device's listeners **synchronously**, as the SDK
-  does. It then goes to the server.
+  does. Its `ServerValue.TIMESTAMP` and push ids use this device's clock **corrected by the server's
+  offset** (the snapshot carries the hub's `now`), as the SDK's `.info/serverTimeOffset` does — so a
+  phone with a wrong clock (`--chaos clocks`) still stamps server time (since 1.4.1). It then goes to the server.
 - The visible tree is the server tree plus this device's pending writes. A pending write is
   dropped on its echoed `op`, or by the snapshot's `acked` after a reconnect.
 - A refused write rolls back, rejects with `code: "PERMISSION_DENIED"`, and logs a `FIREBASE WARNING`.
@@ -579,7 +581,7 @@ code (step 2 below). Work in progress goes on a branch, not `main`.
 
 ## 11. Self-test (`npm test` → `test/run.js`)
 
-`npm install` first; it needs a Chromium (§4 `env.js`). There are 93 checks:
+`npm install` first; it needs a Chromium (§4 `env.js`). There are 95 checks:
 - **Data model:** empty objects dropped, arrays, sparse keys, SDK validation throws, null prunes.
 - **Rules:** own entry yes, others' no, GM-only node, no auth means no read.
 - **Write order:** an early write is held, then applied in order; a held write's promise waits; a read waits for earlier writes.
@@ -601,7 +603,7 @@ code (step 2 below). Work in progress goes on a branch, not `main`.
   tap, maps screens with the fewest taps, reports an unreached screen, saves and replays a failing
   walk; health keeps a save, passes a clean app (save, update, 6 sessions, speed) and fails one
   that wipes an old save; the stranger probe reports only open places (and skips public ones);
-  `once()` answers from the server while the phone lags; the demo plays clean under every chaos
+  `once()` answers from the server while the phone lags; a phone an hour fast stamps server time; the server compresses text; the demo plays clean under every chaos
   part; a failing mode is replayed (real → trail pictures in the report, saved regression replayed
   by a quick run; first-try-only → flaky, passes); `--forget`.
 - **init:** the pin, the scripts (incl. `bots:ux`), the starter adapter, both agents, the skill and `.gitignore`;

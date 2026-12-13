@@ -49,6 +49,7 @@
       if (!S.online) return;
       const d = JSON.parse(e.data);
       S.server = d.tree; S.ready = true;
+      if (typeof d.now === "number") S.offset = d.now - Date.now();   // .info/serverTimeOffset
       S.pending = S.pending.filter((w) => w.seq > (d.acked || 0)); // acks lost while offline
       for (const [seq, w] of S.inflight) if (seq <= (d.acked || 0)) { S.inflight.delete(seq); w.resolve(); }
       flush(); recompute();
@@ -64,6 +65,7 @@
     });
     es.onerror = () => {};
   }
+  const serverNow = () => Date.now() + (S.offset || 0);
   const whenReady = () => (S.ready ? Promise.resolve() : new Promise((r) => S.waiters.push(r)));
   // One connection keeps order: a read sent after a write is answered after that write lands.
   // The writes to wait for are the ones sent before the read, taken at the call (not a later tick).
@@ -93,7 +95,7 @@
     T.validatePath(fn, path);
     if (op === "update") { if (!value || typeof value !== "object") throw new Error(`${fn} failed: First argument must be an object containing the children to replace.`); for (const [k, v] of Object.entries(value)) { T.validatePath(fn, k); T.validate(fn, v, k); } }
     else if (value !== null) T.validate(fn, value);
-    const now = Date.now();
+    const now = serverNow();   // like the SDK: this device's clock corrected by the server's offset
     const puts = op === "update" ? Object.entries(value).map(([k, v]) => ({ path: T.join(T.split(path).concat(T.split(k))), value: T.store(v, now) })) : [{ path: T.join(T.split(path)), value: T.store(value, now) }];
     let resolve, reject;
     const p = new Promise((a, b) => { resolve = a; reject = b; });
@@ -161,7 +163,7 @@
   const PUSH = "-0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZ_abcdefghijklmnopqrstuvwxyz";
   let lastPush = 0, lastRand = [];
   function pushId() {
-    let now = Date.now(); const dup = now === lastPush; lastPush = now;
+    let now = serverNow(); const dup = now === lastPush; lastPush = now;
     let ts = ""; for (let i = 0; i < 8; i++) { ts = PUSH.charAt(now % 64) + ts; now = Math.floor(now / 64); }
     if (!dup) { const a = new Uint8Array(12); crypto.getRandomValues(a); lastRand = [...a].map((x) => x % 64); }
     else { let i = 11; while (i >= 0 && lastRand[i] === 63) { lastRand[i] = 0; i--; } if (i >= 0) lastRand[i]++; }
