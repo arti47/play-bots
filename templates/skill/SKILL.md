@@ -39,6 +39,11 @@ description: How this project's play bots work (play-bots {{VERSION}}, adapter b
   worked examples and edge values with set dice (the adapter's `rulebook.setDice` hook), random
   characters checked against the rules, planted changes to the data numbers. Write the checks from
   the rulebook, not from the app's code; cite the page in `adapter.rules`.
+- **UX, stage 4 (1.7.0):** the UX run also does each task three times (learning curve — tasks
+  may branch on `u.attempt`), interrupts tasks part-way (reload, a week away, a call, rotate,
+  offline — saved data must survive), and has `keyboard` and `voice` personas (in `--personas all`).
+  List the rulebook's own words in `ux.terms`. `npm run bots:trends` shows every check's numbers over
+  time from `bots/history/` (commit it).
 - **UI checks:** `npm run bots:ui` — a picture of every screen in `adapter.ui.screens` (light and
   dark, phone and desktop) compared with `bots/approved/ui/` (commit it); a new or changed look
   fails until someone looks at the report and runs `npx play-bots ui --approve [screen]` — never

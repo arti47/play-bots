@@ -2,6 +2,24 @@
 
 ## Unreleased (on `main`)
 
+## 1.7.0 — 2026-12-13
+
+UX stage 4 — the last of the 24 upgrades. Existing adapters run unchanged (new checks only add warnings, except a control the keyboard can't reach and an interruption that loses saved data).
+
+- **Learning curve:** the newbie does every task three times on the same device (`u.attempt`);
+  `not-easier`, `still-needs-help`, `repeat-stall`; a table in the report. Budgets count the first time.
+- **Interruptions** part-way through a task, then carrying on: reload, a week away, a phone call,
+  turning the phone, losing the connection. `lost-work` (fail) when saved data is gone,
+  `not-recovered`, `lost-place`. Replaces the 1.3 check (which only looked at the screen after).
+- **Keyboard only** persona (Tab / Shift+Tab / arrows / Enter): `not-keyboard` (fail),
+  `far-by-keyboard`, `no-focus-ring`. **Voice control** persona: `label-not-in-name`.
+- **Rulebook words:** `ux.terms` → `off-book`.
+- **Trends:** `play-bots trends` and `bots/history/<part>.json` from run, explore, health, rules,
+  ui and ux (UX history moved from `bots/reports/ux-history.json`); every run says what got worse.
+- The screen-reader order check reads from the `main` landmark; bots find a control by the words
+  it shows as well as its name.
+- `init` adds `bots:trends`; personas: 23.
+
 ## 1.6.0 — 2026-12-13
 
 UI checks — does every screen still look right? New and optional; existing adapters run unchanged.

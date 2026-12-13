@@ -214,7 +214,13 @@ checked:
 |---|---|
 | **dead end** (nothing to do but close) · **a result dialog whose only way on is ✕** · an action with no visible feedback · unnamed controls · sideways scrolling · a broken task budget · page errors · a control the task needed is missing · serious accessibility (axe) | no clear next step · too many equal choices · unexplained game words · reading level · small tap targets · main action out of thumb reach · something else catches the eye first · faint text · cut-off labels · dead taps · rage taps · going back and forth · slow responses · help needed · lost place after an interruption · a mistake that can't be undone · no "update available" prompt |
 
-Also run: **interruptions** (reload, come back a week later, the app in the background), **undo**
+Also run (since 1.7.0): the **learning curve** (the newbie does each task three times on the same
+device — it must never take more taps, help shouldn't be needed again), **interruptions part-way
+through a task** (a reload, a week away, a phone call, turning the phone, losing the connection —
+saved data must survive and the task carry on), a **keyboard-only** player (Tab / Shift+Tab /
+arrows / Enter: every control reachable, focus visible) and a **voice-control** player (a control's
+name must contain the words it shows), and the **rulebook's own words** (`ux.terms: [{ use: "kin",
+not: ["race", "species"] }]`). And: **undo**
 of a mistake, a **new app version** deployed mid-session, a reading-order check for screen
 readers, **pixel baselines** (what changed since the accepted look), tap **heatmaps**, an **ease
 score** 0–100 with a trend over runs, **A/B** variants, **replay** with video and **shrink** (the
@@ -299,6 +305,14 @@ npx play-bots rules --rolls 1000 --count 100 --mutants 20 --deep
 
 Every check counts toward **rules coverage** under its `rule` id (`adapter.rules`), and the rules
 table lists rules whose `cite` names no page. Report: `bots/reports/rules/index.html`.
+
+## Trends — better or worse over time?
+
+Every check you run (`bots`, `bots:ux`, `bots:ui`, `bots:rules`, `bots:explore`, `bots:health`)
+adds a line of numbers to `bots/history/<part>.json` — commit it — and says what got worse since
+the last run. `npm run bots:trends` (or `npx play-bots trends`) draws them all on one page
+(`bots/reports/trends/index.html`): a line per number, latest vs before vs best, worse ones red.
+`--strict` exits 1 when anything got worse. The quick gate inside `npm test` doesn't add lines.
 
 ## UI checks — does every screen still look right?
 

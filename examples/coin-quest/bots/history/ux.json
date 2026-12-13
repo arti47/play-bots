@@ -1,0 +1,60 @@
+[
+ {
+  "at": "2026-12-13T16:24:22.637Z",
+  "ease": 87,
+  "fails": 0,
+  "warns": 10,
+  "ease:newbie": 84,
+  "ease:keyboard": 92,
+  "ease:voice": 84,
+  "taps:first-roll": 1,
+  "taps:three-rolls": 3,
+  "byPersona": {
+   "newbie": 84,
+   "keyboard": 92,
+   "voice": 84
+  },
+  "kinds": {
+   "jargon": 6,
+   "out-of-thumb": 4
+  }
+ },
+ {
+  "at": "2026-12-13T16:53:59.574Z",
+  "ease": 84,
+  "fails": 0,
+  "warns": 12,
+  "ease:newbie": 84,
+  "ease:large-text": 84,
+  "taps:first-roll": 1,
+  "taps:three-rolls": 3,
+  "byPersona": {
+   "newbie": 84,
+   "large-text": 84
+  },
+  "kinds": {
+   "jargon": 4,
+   "out-of-thumb": 4,
+   "a11y": 4
+  }
+ },
+ {
+  "at": "2026-12-13T17:32:13.580Z",
+  "ease": 84,
+  "fails": 0,
+  "warns": 12,
+  "ease:newbie": 84,
+  "ease:large-text": 84,
+  "taps:first-roll": 1,
+  "taps:three-rolls": 3,
+  "byPersona": {
+   "newbie": 84,
+   "large-text": 84
+  },
+  "kinds": {
+   "jargon": 4,
+   "out-of-thumb": 4,
+   "a11y": 4
+  }
+ }
+]
