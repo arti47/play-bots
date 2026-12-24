@@ -213,6 +213,8 @@ const quietly = async (fn) => { const log = console.log; console.log = () => {};
   ok("drive: state carries over between calls", /A roll of \d+/.test(out));
   fs.rmSync(path.join(DEMO, "bots/.drive"), { recursive: true, force: true });
 
+  await require("./understand")({ ok, quietly, DEMO });
+
   console.log(`\n${fail ? "FAILED" : "ALL PASSED"} — ${pass} passed, ${fail} failed`);
   process.exit(fail ? 1 : 0);
 })().catch((e) => { console.error("FATAL", e.stack || e.message); process.exit(2); });

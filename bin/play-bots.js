@@ -7,6 +7,7 @@
      play-bots health [options]                                 old saves, a new version mid-game, many sessions, speed + offline (play-bots health --help)
      play-bots rules [options]                                  dice fairness, rulebook examples, edge values, random states, planted number changes (play-bots rules --help)
     play-bots ui [options]                                     approved pictures of every screen, odd screens, longer text, consistency (play-bots ui --help)
+     play-bots understand [options]                             does a beginner know what to do on every screen? fixed checks + two AI beginners (play-bots understand --help)
     play-bots trends [--strict]                                every check's numbers over time, from bots/history/ (play-bots trends --help)
      play-bots drive <step> …                                   the AI player's one-beat-at-a-time driver (play-bots drive help)
      play-bots ux [options]                                     the UX bots: personas play your tasks; where do people get stuck? (play-bots ux help)
@@ -42,6 +43,7 @@ async function doctor(argv) {
     ok(!!(ux && ux.tasks && ux.tasks.length), ux && ux.tasks && ux.tasks.length ? `UX bots: ${ux.tasks.length} tasks (${ux.tasks.map((t) => t.id).join(", ")})${ux.jargon ? ` · ${ux.jargon.length} jargon words` : ""} — npm run bots:ux` : "no UX tasks (adapter.ux.tasks) — the UX bots can't check whether people get stuck");
     const ui = adapter.ui;
     ok(!!(ui && ui.screens && ui.screens.length), ui && ui.screens && ui.screens.length ? `UI checks: ${ui.screens.length} screens — npm run bots:ui (approve with npx play-bots ui --approve)` : "no UI screens (adapter.ui.screens) — no approved pictures, odd-screen or longer-text checks");
+    { const un = adapter.understand || {}, sc = un.screens || (ui && ui.screens) || []; ok(sc.length > 0, sc.length ? `understanding: ${sc.length} screens${un.screens ? "" : " (from the UI block)"}${sc.some((s) => s.truth) ? "" : " — no `truth` yet"} — npm run bots:understand` : "no screens for the understanding checks (adapter.understand.screens or adapter.ui.screens)"); }
     let axe = true; try { require.resolve("axe-core/axe.min.js"); } catch (_) { axe = false; }
     ok(axe, axe ? "axe-core (accessibility checks)" : "axe-core not installed — npm install (accessibility checks skipped)");
     for (const m of adapter.modes.filter((x) => adapter.network && adapter.network(x)).slice(0, 1)) {
@@ -67,6 +69,7 @@ async function main() {
   if (cmd === "health") return require("../lib/health").main(rest);
   if (cmd === "rules") return require("../lib/rules").main(rest);
   if (cmd === "ui") return require("../lib/ui").main(rest);
+  if (cmd === "understand") return require("../lib/understand").main(rest);
   if (cmd === "trends") return require("../lib/trends").main(rest);
   if (cmd === "drive") return require("../lib/drive").main(rest);
   if (cmd === "ux") return require("../lib/ux").main(rest);

@@ -123,6 +123,11 @@ own words** (`ux.terms`). **Trends:** every check command adds a line of numbers
 `bots/history/<part>.json` (committed); `play-bots trends` draws them on one page and each run says
 what got worse since the last.
 
+**Human understanding (1.8.0).** `play-bots understand` asks whether a person who has never played knows what to do on every
+screen: fixed checks a program can make without understanding the words, and two AI beginners (`careful`, `hurried`) who answer
+ten questions per screen or play a whole game. Wrong, unsure or needing help = a problem; the result is one list, worst first,
+and the owner picks what to fix.
+
 **Install / update.** `npx --yes github:arti47/play-bots init` sets up any project. A Claude Code
 plugin in this repo gives `/play-bots:install` and `/play-bots:port` in every project.
 
@@ -153,6 +158,7 @@ were first built), then when the bots were lifted into this repo.
 | Install command | **Both:** a terminal command (`npx --yes github:arti47/play-bots init`) and a **Claude Code plugin** (`/play-bots:install`, `/play-bots:port`). |
 | Visibility | Public repository. |
 | Functionality / rules / UI / UX upgrade (2026-12-13) | Owner picked **all 24** proposed checks, delivered in four stages, each a release then turned on for Dragonbane: **1 functionality** (explore, old saves, update mid-game, long sessions, harder sync, speed, bugs → tests, flaky re-run, replays) — done in 1.4.0; **2 rules** (rules table with pages, dice fairness, random-state testing, rulebook examples, edge values, data mutants); **3 UI** (approved screenshots, longer-text stress, consistency, odd screens); **4 UX** (learning curve, interruption recovery, keyboard/voice, rulebook words, trends). **Trend history and approved screenshots are committed in each game's repo** (`bots/history/`, `bots/saves/`, `bots/regressions.json`), not kept only on the machine. A flaky failure (passes on replay) is reported, not failed. Stage 2 (1.5.0): **the bots still play through the screen; each game adds one dice hook** (`rulebook.setDice`, sets the next dice) for worked examples and edge values; dice fairness runs on demand through the Roll button (not on every test). **Sources are cited by chapter now, pages later** (when the rulebook can be checked); the coverage report lists rules without a page. Stage 4 (1.7.0): learning curve = **the newbie persona does each task three times** (budgets count the first); interruptions = five kinds at the half-way tap of the first two tasks (`ux.interruptTasks`); keyboard and voice are personas (in `all`, not the quick set); rulebook words come from the adapter (`ux.terms`), never guessed; **history lines only from runs someone chose** (not the quick gate in `npm test`, not `--only` / `--screens` / `--tasks` / `--seed` / replays). Stage 3 (1.6.0): **a new or changed picture fails until approved with a command** (`play-bots ui --approve [screen]`), after looking at approved | now | difference in the report; approved pictures live in `bots/approved/ui/` (committed); layout and consistency findings warn or note, never fail (except sideways scroll). |
+| Human understanding (2026-12-24) | Came from the owner's own test play of `litm-tracker`: the UX bots said “ease 100/100” while the owner got stuck on almost every card, because the bots were told which button to press. Owner's choices, one question at a time: **fixed checks and AI**; **two beginners**, careful and hurried; **a full game and every other part**; **wrong or unsure** counts as a fail, and so does **needing the help**; **list them, the owner chooses** what to fix; **changed screens every release**, the whole app on request; it must first **find again what confused a real person** on the old versions (`was` / `said`). Then: put it here so every game gets it. |
 | Licence | **None, by the owner's choice** (2026-11-28). The repo is public for easy installs; it is for the owner's own projects. Do not add a licence unless the owner asks. |
 
 ---
@@ -205,6 +211,10 @@ were first built), then when the bots were lifted into this repo.
 | `test/run.js` | Self-test (`npm test`, §11). |
 | `test/rulescheck.js` | The rules checks' self-test (statistics, the demo's rulebook block, planted rules bugs), called from `run.js`. |
 | `lib/ui.js` | `play-bots ui` (1.6.0): approved pictures + `--approve`, odd screens, longer text, consistency; diffs pictures in the browser (no image library). |
+| `lib/understand.js` | `play-bots understand` (1.8.0, §6.6): scan, `pack`, `mark`, `report`, `play` (a small daemon per session). Exports `main`, `appAt` (the app at a git revision, unpacked to the temp folder). |
+| `core/ux/understand.js` | `{ SCRIPT, KIND }`: page script `window.__und` (`text`, `boxes`, `check`) and what each finding means. |
+| `templates/agent/comprehension-beginner.md`, `comprehension-marker.md` | The AI beginner (reads screens or plays) and the marker; installed by `init`. |
+| `test/understand.js` | The understanding checks' self-test, called from `run.js`. |
 | `lib/trends.js` | `play-bots trends` (1.7.0) + `record()` / `worse()` used by run, explore, rules, ui, ux, health: a line of numbers per run in `bots/history/<part>.json`, what got worse. |
 | `test/uxmore.js` | Stage-4 UX self-test (learning curve, interruptions, keyboard, voice, rulebook words, trends), called from `run.js`. |
 | `lib/verbs.js` | The `u` verbs rules and ui checks share (`makeU`). |
@@ -261,6 +271,7 @@ Several adapters in one project → `--game <name>` (or `BOTS_GAME` for drive).
 | `explore` | | §6.3: `{ avoid: [regex], screens: [names], maxTaps, slowMs, text: [strings], accept: [{ kind, screen? }] }`. |
 | `health` | | §6.3: `{ mode, sessions, saves: dir, check: pageFnSource → [problems], updateAtStep, update: { sw }, budgets: { loadMs, bytes, requests, storageBytes } }`. |
 | `rulebook` | | §6.4: `{ mode, setDice: pageFnSource(list), setup(u), dice: [...], cases: [...], random: [...], data: [...] }`. |
+| `understand` | | §6.6: `{ screens, setup, sel, known, talk, ideasText, extra, dice, hint, accept, tapWait }`. Without `screens`, `ui.screens` is used. |
 | `regressionsInQuick` | | How many saved regressions a quick run replays (default 5, newest). |
 | `network(mode).public` | | Regexes of data paths meant to be open to anyone signed in (the `--chaos` stranger skips them). |
 
@@ -518,6 +529,29 @@ approved pictures with an approve command; the rest is judged from what is drawn
 - Exit 1 on: a new or changed picture, a screen that won't open, a page error, sideways scroll at a
   normal or odd size. `accept: [{ kind, screen?, why }]`. Report `bots/reports/ui/`.
 
+### 6.6 Human understanding (since 1.8.0) — `adapter.understand`
+
+**Why:** §3. Every other check knows what the app is for; a person doesn't.
+
+- **Scan** opens each screen in a fresh phone context (stored data from `setup` / `ui.setup`; `storage: false` = first launch at the
+  `new` help level), saves the picture and **only the words in front of the player** (top window, not covered, not scrolled away),
+  and runs `__und.check`. Levels: `unclear` (someone would have to ask) and `rough`. A finding never fails the run without
+  `--strict`; a screen that won't open or a page error does. The same fault in the same words on more than 3 screens is said once.
+  `accept: [{ kind, screen?, why }]` = what the owner accepts. Reports `bots/reports/understand/`; history `understand`.
+- **`--was`** opens the screens with `was: <revision>` on the app unpacked from git (`git archive`, so `appRoot` must be committed,
+  not a build output). It proves the checks: a screen that confused someone should be found again, by these checks or the readers.
+- **Pack** numbers the screens and writes no names, truth, versions or quotes into the folder (outside the project, so a reader has
+  no reason to look around in it). The key stays in `bots/reports/understand/keys/`. **A reader that knows the app, the truth or what
+  changed is worthless**: always a fresh `comprehension-beginner`.
+- **Mark** is mechanical (unsure < 70, `help`, no proof, or proof that isn't among the words = guessed; 3+ unclear = rough); a
+  confident wrong answer needs a judge: `judged.json` in the folder (`comprehension-marker`). A newer reading of a screen replaces
+  the older one in the list.
+- **Play** is a first launch in a daemon (30 lines of protocol: see · answer · tap · after …). `proof` is checked against the words on
+  the screen: this is what stops an AI that knows role-playing games from “knowing” things the screen never said.
+- Fixed checks that need CSS (`idea`, `remind`, `result`) stay silent until the adapter gives it.
+
+---
+
 ## 7. The driver (`play-bots drive`) and its hooks
 
 **Built-in steps:**
@@ -699,7 +733,7 @@ code (step 2 below). Work in progress goes on a branch, not `main`.
 
 ## 11. Self-test (`npm test` → `test/run.js`)
 
-`npm install` first; it needs a Chromium (§4 `env.js`). There are 130 checks:
+`npm install` first; it needs a Chromium (§4 `env.js`). There are 146 checks:
 - **Data model:** empty objects dropped, arrays, sparse keys, SDK validation throws, null prunes.
 - **Rules:** own entry yes, others' no, GM-only node, no auth means no read.
 - **Write order:** an early write is held, then applied in order; a held write's promise waits; a read waits for earlier writes.
@@ -738,6 +772,9 @@ code (step 2 below). Work in progress goes on a branch, not `main`.
   fails for the keyboard player while real buttons are reached; a name without the shown words is a
   voice finding; an off-book word; history with flat numbers; trends: first line, worse (fails,
   ease, 10%+ slower), small changes and neutral counts not worse, the page and `--strict`.
+- **Understanding (`test/understand.js`):** a confusing app (bare buttons, rulebook talk, a blank box, “they”, a range as a headline, a tab
+  that isn't there) is caught and the same app made clear passes `--strict`; `--was` finds it in git history; a pack gives nothing
+  away; marks; the list; the phone (no tap before the answers, false proof, `nextday`); a game with no `understand` block.
 - **init:** the pin, the scripts (incl. `bots:ux`), the starter adapter, both agents, the skill and `.gitignore`;
   `--update` leaves the adapter alone; the starter adapter plays an app straight away.
 - **Driver:** `new`, `do` plus an adapter verb, state carried between calls.
@@ -758,7 +795,12 @@ Add a row when a project starts using play-bots. Before a major release, check e
 
 ---
 
+| `arti47/litm-tracker` (Legend in the Mist Hero Tracker) | `bots/adapters/litm/` (`index.js`, `flows*.js`, `referee.js`, `rulebook.js`, `rules.js`, `ui.js`, `ux.js`) | `v1.7.0` tag | Where the understanding checks were first built (`bots/comprehend/`, 60 screens, 15 of them with `was` / `said`); to move to an `understand` block once `v1.8.0` is tagged. |
+
 ## 13. Known limits / roadmap
+
+- **Understanding:** the beginners are AI. In the first proof one real confusion out of 15 (a missing next step) was found only by the
+  fixed checks, and real people trip over things neither sees. Readers get still pictures; only `play` tests what a tap leads to.
 
 - **Backends:** a stand-in exists only for the Firebase Realtime Database (v8/compat and v9+ modular SDKs; modular `onChild*` listeners are not supported). For
   Firestore, Supabase or a custom server, build a stand-in with the same shape: a hub routed by

@@ -2,6 +2,20 @@
 
 ## Unreleased (on `main`)
 
+## 1.8.0 — 2026-12-24
+
+Human understanding — does a person who has never played know what to do? New and optional; existing adapters run unchanged.
+
+- **`play-bots understand`** (`lib/understand.js`, `core/ux/understand.js`): fixed checks on every screen — an empty box with no
+  idea to tap, buttons that don't say when to pick them, unexplained game words, rulebook talk, a result that reads like an
+  amount, “they” / “it” without saying who, help naming a tab that isn't there, cut-off words, no way out, one box with two
+  names. Uses `adapter.ui.screens` when there is no `understand` block. `--strict` fails on an unclear screen.
+- **AI beginners** — agents `comprehension-beginner` (careful / hurried) and `comprehension-marker`: ten questions per screen
+  (`pack` → read → `mark` → one list, worst first), or a whole game on `understand play`, a phone that refuses a tap until the
+  questions are answered and checks the words given as proof against the screen.
+- **`--was`**: screens that confused a real person, on the git revision they saw; the checks must find them again.
+- `init` adds `bots:understand` and the two agents; `doctor` shows the screens.
+
 ## 1.7.0 — 2026-12-13
 
 UX stage 4 — the last of the 24 upgrades. Existing adapters run unchanged (new checks only add warnings, except a control the keyboard can't reach and an interruption that loses saved data).

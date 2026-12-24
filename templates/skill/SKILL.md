@@ -28,6 +28,11 @@ description: How this project's play bots work (play-bots {{VERSION}}, adapter b
   add one (README "UX bots"). The `ux-stranger` agent plays as a newcomer from the screen only
   (`npx play-bots ux drive …`). Fix stuck points in the app, not by loosening the checks; use
   `ux.accept` only for a finding the owner has accepted.
+- **Human understanding (1.8.0):** `npm run bots:understand` — does someone who has never played know what to do on every screen? Fixed
+  checks, plus two fresh `comprehension-beginner` agents (careful, hurried) who read `understand pack`'s folder or play a whole game
+  (`understand play`). Run both beginners on every **changed** screen before a release. Never tell them what changed or what is true.
+  Show the owner the list (`understand mark`) and let them pick; fix the app's words, not the checks. When a real person gets
+  confused, add that screen with `was` (the revision) and `said` (their words) to `adapter.understand.screens`.
 - **Functionality checks:** `npm run bots:explore` (a bot taps around at random and maps every
   screen: page errors, dead ends, unreached screens) · `npm run bots:health` (old saves in
   `bots/saves/`, a new version mid-game, many sessions, speed + offline) · `npx play-bots run

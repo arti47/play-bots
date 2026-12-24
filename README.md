@@ -280,6 +280,40 @@ button that a tester turns on with `?stuck`; it saves what they tapped and saw. 
 `npx play-bots ux stuck <file.json>` checks that screen, or
 `npx play-bots ux drive new --from <file.json>` lets the AI stranger carry on from there.
 
+## Understanding — does a beginner know what to do?
+
+The other checks prove the app works. This one asks what a person who has never played makes of it: what do I do next, which
+button, what will happen, what do I type, what must I not do, where am I, is anything still waiting?
+
+```bash
+npm run bots:understand                     # fixed checks on every screen + a picture and the words of each
+npx play-bots understand pack               # numbered screens for the AI beginners, with nothing given away
+#   then, in Claude Code, two fresh comprehension-beginner agents: "You are the careful beginner. Read <folder>" / "… hurried …"
+npx play-bots understand mark <folder>      # wrong, unsure (< 70%) or needing help = a problem; one list, worst first
+npx play-bots understand play ann open      # a phone for a beginner who plays a whole game (the agent does this)
+```
+
+A game with a `ui` block needs nothing more. To get better answers, add an `understand` block to the adapter:
+
+```js
+understand: {
+  hint: "It's a story game you can play alone.",          // all a beginner is told
+  sel: { idea: ".suggestion", reason: "small", card: ".card", nav: "nav, header" },
+  talk: [/as per the rulebook/],                           // wording that has no place in the main text
+  dice: [[6, 4], [6, 3], [6, 6], [6, 5]],                  // so every kind of result turns up in `play` (needs rulebook.setDice)
+  extra: "() => document.querySelector('.next-step') ? [] : [{ what: 'nothing says what to do next' }]",
+  screens: [
+    { name: "After a roll", open: async (u) => { … }, truth: "It worked, at a cost. Choose what goes wrong." },
+    // a screen that confused a real person, on the version they saw: --was must find it again
+    { name: "Danger card", open: …, truth: …, was: "a1b2c3d", said: "What do I do here?" },
+  ],
+}
+```
+
+How to use it well: prove it first with `--was` on screens that confused someone; read every **changed** screen with both
+beginners before a release and the whole app on request; start a fresh agent each time and never tell it what changed. The
+beginners are AI: they catch a lot, but a real person playing is still the best test.
+
 ## Rules checks — does it follow the book?
 
 `npm run bots:rules` (since 1.5.0) checks the game against its rulebook, through the real screen.
