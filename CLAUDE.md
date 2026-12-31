@@ -61,10 +61,10 @@ play-bots and turn them on for this game."* Then, in that project:
 Message the owner can paste: *"Add the play-bots game tester to this app and run a quick test."* Then:
 1. Pin on `#main`: `npm run bots:update`; on a tag: needs the `v1.9.0` tag (§10 step 6). Then
    `npx play-bots init --update --no-install` — it adds the tester skill, the checker, `.claude/game-tester/`
-   and the three `docs/` files (only those missing; the adapter is untouched). `git add -f .claude/…` if ignored.
+   and the two `docs/` files (only those missing; the adapter is untouched). `git add -f .claude/…` if ignored.
 2. Fill in the project's rulebook source in its `CLAUDE.md` if missing (the tester's source order needs it).
 3. Say "quick test". The first report is the baseline; the owner picks fixes from it.
-4. New lesson patterns found there: add them to `templates/docs/LESSONS-FOR-OTHER-APPS.md` here (with the owner's OK).
+4. New lesson patterns found there: add them to `templates/docs/PLAY-TOGETHER-AND-LESSONS.md` here (with the owner's OK).
 
 ---
 
@@ -111,8 +111,8 @@ label. It reports what a person would find confusing — what scripted bots can'
 **The game tester (1.9.0).** A skill (`game-tester`: "quick test" / "full test") that runs every
 check in a fixed order, plays a session with the AI player, asks each shared lesson's check question
 from the screen, and writes one report — never fixing code; a read-only `game-tester-checker` agent
-rejects findings without evidence. The shared `LESSONS-FOR-OTHER-APPS.md` (in `templates/docs/`) is
-where lessons from one app travel to the next: init copies it into a project once, the tester merges
+rejects findings without evidence. The shared `PLAY-TOGETHER-AND-LESSONS.md` (in `templates/docs/`: the coached-game prompt
+at the top, the lessons at the bottom) is where lessons from one app travel to the next: init copies it into a project once, the tester merges
 newer patterns in, and new patterns come back here with the owner's OK. First built and piloted in
 dragonbane-player (2026-12-30), whose run found end-state bugs no bot had reached.
 
@@ -234,8 +234,8 @@ were first built), then when the bots were lifted into this repo.
 | `templates/tester/SKILL.md` | The game tester skill `init` installs into `.claude/skills/game-tester/` (`{{GAME}}`, `{{VERSION}}`; refreshed by `--update`). |
 | `templates/tester/LESSONS.md`, `STATE.md`, `RUNLOG.md`, `CASES.md` | The tester's memory, written once into `.claude/game-tester/` and never overwritten (the project's own). |
 | `templates/agent/game-tester-checker.md` | The read-only checker subagent `init` installs. |
-| `templates/docs/LESSONS-FOR-OTHER-APPS.md` | **The canonical shared lessons file** (patterns + per-app logs). New patterns from any app are added here. |
-| `templates/docs/game-app-testing-guide.md`, `play-together-prompt.md` | The 84-check testing guide and the coached-game prompt (v3); copied into `docs/` if missing. |
+| `templates/docs/PLAY-TOGETHER-AND-LESSONS.md` | **The canonical travelling file** (owner's choice: one file): the coached-game prompt (v4) at the top, *The lessons* (patterns + per-app logs) at the bottom. New patterns from any app are added here. |
+| `templates/docs/game-app-testing-guide.md` | The 84-check testing guide; copied into `docs/` if missing. |
 | `templates/agent/comprehension-beginner.md`, `comprehension-marker.md` | The AI beginner (reads screens or plays) and the marker; installed by `init`. |
 | `test/understand.js` | The understanding checks' self-test, called from `run.js`. |
 | `lib/trends.js` | `play-bots trends` (1.7.0) + `record()` / `worse()` used by run, explore, rules, ui, ux, health: a line of numbers per run in `bots/history/<part>.json`, what got worse. |
@@ -259,7 +259,7 @@ were first built), then when the bots were lifted into this repo.
   bots/.drive/                  driver state (gitignored)
   .claude/agents/solo-rpg-playtester.md, .claude/skills/play-bots/SKILL.md   (from init)
   .claude/skills/game-tester/SKILL.md, .claude/agents/game-tester-checker.md, .claude/game-tester/*   (from init, 1.9.0)
-  docs/LESSONS-FOR-OTHER-APPS.md, docs/game-app-testing-guide.md, docs/play-together-prompt.md   (from init if missing)
+  docs/PLAY-TOGETHER-AND-LESSONS.md, docs/game-app-testing-guide.md   (from init if missing)
 ```
 Paths an adapter gives (`appRoot`, `network(mode).rulesFile`) are **relative to `<root>`**.
 Several adapters in one project → `--game <name>` (or `BOTS_GAME` for drive).
@@ -706,7 +706,7 @@ missing**. Your adapter is never overwritten.
 missing, or always with `--update`. If git ignores them, init says so (use `git add -f`).
 
 **The game tester (1.9.0):** `.claude/skills/game-tester/SKILL.md` and `.claude/agents/game-tester-checker.md`
-written if missing or with `--update`; `.claude/game-tester/{LESSONS,STATE,RUNLOG,CASES}.md` and the three
+written if missing or with `--update`; `.claude/game-tester/{LESSONS,STATE,RUNLOG,CASES}.md` and the two
 `docs/` files written **only if missing** (never with `--update` — they hold the project's own lessons and logs).
 
 **Install:** runs `npm install` unless `--no-install`.

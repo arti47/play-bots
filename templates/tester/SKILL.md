@@ -13,7 +13,7 @@ Memory: `.claude/game-tester/` — `LESSONS.md` (rules for the tester), `STATE.m
 Goal:          Test the app for ease of use, rules accuracy and working features, and report what is wrong.
 Audience:      The owner. Reads the report and picks fixes one at a time.
 Inputs:        The app (run headless); the play bots (`npm run bots:*`, see the play-bots skill);
-               `docs/game-app-testing-guide.md` (84 checks); `docs/LESSONS-FOR-OTHER-APPS.md`;
+               `docs/game-app-testing-guide.md` (84 checks); `docs/PLAY-TOGETHER-AND-LESSONS.md` (its *Lessons* section);
                the game's data files and rulebook source (the project's CLAUDE.md says where);
                earlier reports in `docs/`.
 Source order:  The rulebook > the project's data files > the project's CLAUDE.md > what the app does.
@@ -32,7 +32,7 @@ Done when:     [ ] Every step of the level done, or marked "not possible" with t
                [ ] Every rules finding cites its source (rulebook answer or data file + line)
                [ ] Every finding marked observed / simulated / predicted (LESSONS L7)
                [ ] Top 5 fixes ranked by player impact against effort
-               [ ] Each pattern in Part 1 of the lessons file marked passed / failed / not checked
+               [ ] Each pattern in *Lessons part 1* marked passed / failed / not checked
                [ ] Report has Verified / Not verified
                [ ] Report committed and pushed to the working branch
 Critical fails: a finding not observed reported as observed; invented numbers or rules; a rule cited
@@ -46,7 +46,7 @@ Critical fails: a finding not observed reported as observed; invented numbers or
 | 3 Balance | not run (say so) | scripted fights ≥1,000 runs if scriptable, else "not possible" |
 | 4 Play | one `solo-rpg-playtester` session | three sessions, different characters / seats |
 | 5 Ease of use | `npm run bots:ux`, `npm run bots:ui`, the lessons check | + `npm run bots:ux:all`, `npm run bots:understand`, two `ux-stranger` personas |
-| Last | offer the coached game (`docs/play-together-prompt.md`) | same |
+| Last | offer the coached game (the prompt at the top of `docs/PLAY-TOGETHER-AND-LESSONS.md`) | same |
 
 `npx play-bots doctor` shows which blocks the adapter has. A step whose block is missing is "not
 possible: the adapter has no <block> block" — and adding it is a suggestion, not part of the run.
@@ -54,14 +54,17 @@ Run long commands in the background with logs in the scratchpad. A command that 
 verified", never "passed". Quote each command's summary line in the report.
 
 ## The lessons check
-`docs/LESSONS-FOR-OTHER-APPS.md` is shared by every app that uses play-bots. First compare it with
-the newest copy, `node_modules/play-bots/templates/docs/LESSONS-FOR-OTHER-APPS.md`: add any pattern
-the project copy lacks (keep this project's own log). Then for each pattern in Part 1, answer its
+`docs/PLAY-TOGETHER-AND-LESSONS.md` is one file shared by every app that uses play-bots: the coached-game prompt at
+the top, *The lessons* at the bottom. First compare it with the newest copy,
+`node_modules/play-bots/templates/docs/PLAY-TOGETHER-AND-LESSONS.md`: add any pattern or prompt change the project copy
+lacks (keep this project's own log). A project with the older pair `docs/LESSONS-FOR-OTHER-APPS.md` /
+`docs/play-together-prompt*.md`: move its own log into the new file, then (with the owner's OK)
+delete the old pair. Then for each pattern in *Lessons part 1*, answer its
 check question for this app by reading the screen, with evidence (screenshot, test, file). Mark
 passed / failed / not checked. A failure already logged as open is "still open"; a new one is a
-finding, and gets a line in this app's log in Part 2 (Part 3 of that file says how).
+finding, and gets a line in this app's log in *Lessons part 2* (*Lessons part 3* says how).
 New patterns found here can travel: with the owner's OK, propose them to
-`arti47/play-bots` → `templates/docs/LESSONS-FOR-OTHER-APPS.md` (the play-bots skill says how
+`arti47/play-bots` → `templates/docs/PLAY-TOGETHER-AND-LESSONS.md` (the play-bots skill says how
 engine changes go there).
 
 ## Finding format

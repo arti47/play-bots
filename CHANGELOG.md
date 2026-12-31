@@ -12,9 +12,9 @@ The game tester — one command that tests the whole app and writes a report. Ne
   changes app code, never approves pictures, never pushes to main.
 - **`game-tester-checker` agent:** read-only; rejects a report whose findings lack evidence or overstate confidence.
 - **Tester memory** `.claude/game-tester/` (lessons L1–L7, state, run log, cases) — written once, never overwritten.
-- **Shared docs** copied into `docs/` if missing: `LESSONS-FOR-OTHER-APPS.md` (25 patterns from the Dragonbane player, each with
-  a check question, and its log), `game-app-testing-guide.md` (84 checks), `play-together-prompt.md` (coached game, v3). The
-  tester merges newer patterns from this package before each run.
+- **Shared docs** copied into `docs/` if missing: `PLAY-TOGETHER-AND-LESSONS.md` — one file to hand from app to app: the coached-game
+  prompt (v4) at the top, the lessons at the bottom (25 patterns from the Dragonbane player, each with a check question, and its
+  log) — and `game-app-testing-guide.md` (84 checks). The tester merges newer patterns from this package before each run.
 - First built and piloted in dragonbane-player.
 
 ## 1.8.0 — 2026-12-24
