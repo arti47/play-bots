@@ -430,6 +430,22 @@ removes one. Failing exploration walks are saved too (`explore --regressions`).
 Reports: `bots/reports/explore/`, `bots/reports/health/`. Kept over time and committed:
 `bots/saves/`, `bots/regressions.json`, `bots/history/health.json`.
 
+## The game tester — "quick test" / "full test"
+
+`init` installs a tester for the whole app: the skill `.claude/skills/game-tester/SKILL.md`, a
+read-only checker agent `.claude/agents/game-tester-checker.md`, the tester's memory
+`.claude/game-tester/` (lessons, state, run log, cases — the project's own, never overwritten), and
+three shared docs in `docs/` if missing: `LESSONS-FOR-OTHER-APPS.md` (problems people found in
+earlier apps, each with a check question), `game-app-testing-guide.md` (84 checks) and
+`play-together-prompt.md` (a coached game that adds to the lessons).
+
+In Claude Code say **"quick test"** (~45 min: tests, quick bots, rules, UX and UI checks, one AI
+play session, the lessons check) or **"full test"** (hours: + explore, health, chaos, all personas,
+understanding, three play sessions). It writes `docs/TEST-REPORT-<date>.md` — every finding with
+steps, evidence and *observed / simulated / predicted* — and never changes app code; the checker
+rejects a report with unsupported claims. Before each run it merges new patterns from this
+package's copy of the lessons file, so a lesson learned in one app reaches the next.
+
 ## The AI player
 
 The scripted bots catch breakage. Confusion needs a reader. That reader is the

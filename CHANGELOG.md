@@ -2,6 +2,21 @@
 
 ## Unreleased (on `main`)
 
+## 1.9.0 — 2026-12-31
+
+The game tester — one command that tests the whole app and writes a report. New and optional; existing adapters run unchanged.
+
+- **`game-tester` skill** (installed by `init` into `.claude/skills/game-tester/`): say "quick test" (~45 min) or "full test"
+  (hours). Runs the tests and bots, rules / UX / UI / understanding checks, an AI play session and the lessons check in a fixed
+  order, and writes `docs/TEST-REPORT-<date>.md` (steps, evidence, observed / simulated / predicted, top 5 fixes). Never
+  changes app code, never approves pictures, never pushes to main.
+- **`game-tester-checker` agent:** read-only; rejects a report whose findings lack evidence or overstate confidence.
+- **Tester memory** `.claude/game-tester/` (lessons L1–L7, state, run log, cases) — written once, never overwritten.
+- **Shared docs** copied into `docs/` if missing: `LESSONS-FOR-OTHER-APPS.md` (25 patterns from the Dragonbane player, each with
+  a check question, and its log), `game-app-testing-guide.md` (84 checks), `play-together-prompt.md` (coached game, v3). The
+  tester merges newer patterns from this package before each run.
+- First built and piloted in dragonbane-player.
+
 ## 1.8.0 — 2026-12-24
 
 Human understanding — does a person who has never played know what to do? New and optional; existing adapters run unchanged.

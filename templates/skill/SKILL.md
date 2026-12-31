@@ -21,6 +21,9 @@ description: How this project's play bots work (play-bots {{VERSION}}, adapter b
 - **Tags:** the bots only tap and read `data-bot="…"` attributes. Keep them when redesigning; add
   one when adding a control the bots need; extend `flows.js` when a new play path appears.
 - **Porting / extending:** follow `node_modules/play-bots/README.md` ("Porting to another game").
+- **Game tester:** say "quick test" or "full test" — the `game-tester` skill runs the checks in order, writes
+  `docs/TEST-REPORT-<date>.md` and never fixes code; `game-tester-checker` rejects unsupported findings. Its memory is
+  `.claude/game-tester/`; the shared `docs/LESSONS-FOR-OTHER-APPS.md` gets this app's lessons.
 - **AI playtester:** the `solo-rpg-playtester` agent plays a session through `npx play-bots drive`.
 - **UX bots:** `npm run bots:ux` (quick personas) · `npm run bots:ux:all` — personas play the
   adapter's `ux.tasks` by visible label and flag dead ends, a result with only ✕, no clear next

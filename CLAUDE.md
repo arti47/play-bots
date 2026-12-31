@@ -56,6 +56,16 @@ play-bots and turn them on for this game."* Then, in that project:
 4. **Optional:** the `ux-stranger` agent (a newcomer playing from the screen only), and
    `npx play-bots ux install-stuck` for human testers.
 
+## 0c. A project asks for the game tester (1.9.0+)
+
+Message the owner can paste: *"Add the play-bots game tester to this app and run a quick test."* Then:
+1. Pin on `#main`: `npm run bots:update`; on a tag: needs the `v1.9.0` tag (§10 step 6). Then
+   `npx play-bots init --update --no-install` — it adds the tester skill, the checker, `.claude/game-tester/`
+   and the three `docs/` files (only those missing; the adapter is untouched). `git add -f .claude/…` if ignored.
+2. Fill in the project's rulebook source in its `CLAUDE.md` if missing (the tester's source order needs it).
+3. Say "quick test". The first report is the baseline; the owner picks fixes from it.
+4. New lesson patterns found there: add them to `templates/docs/LESSONS-FOR-OTHER-APPS.md` here (with the owner's OK).
+
 ---
 
 ## 1. Working with the owner
@@ -97,6 +107,14 @@ Phones are compared after the network goes quiet.
 **The AI player.** A Claude Code subagent (`solo-rpg-playtester`, installed into each project by
 `init`) plays a session through the driver (`play-bots drive …`), pressing controls by their visible
 label. It reports what a person would find confusing — what scripted bots can't judge.
+
+**The game tester (1.9.0).** A skill (`game-tester`: "quick test" / "full test") that runs every
+check in a fixed order, plays a session with the AI player, asks each shared lesson's check question
+from the screen, and writes one report — never fixing code; a read-only `game-tester-checker` agent
+rejects findings without evidence. The shared `LESSONS-FOR-OTHER-APPS.md` (in `templates/docs/`) is
+where lessons from one app travel to the next: init copies it into a project once, the tester merges
+newer patterns in, and new patterns come back here with the owner's OK. First built and piloted in
+dragonbane-player (2026-12-30), whose run found end-state bugs no bot had reached.
 
 **Functionality checks (1.4.0).** `play-bots explore` taps around at random and maps every screen
 (page errors, dead ends, unreached screens). `play-bots health` checks that old saves still open, a
@@ -213,6 +231,11 @@ were first built), then when the bots were lifted into this repo.
 | `lib/ui.js` | `play-bots ui` (1.6.0): approved pictures + `--approve`, odd screens, longer text, consistency; diffs pictures in the browser (no image library). |
 | `lib/understand.js` | `play-bots understand` (1.8.0, §6.6): scan, `pack`, `mark`, `report`, `play` (a small daemon per session). Exports `main`, `appAt` (the app at a git revision, unpacked to the temp folder). |
 | `core/ux/understand.js` | `{ SCRIPT, KIND }`: page script `window.__und` (`text`, `boxes`, `check`) and what each finding means. |
+| `templates/tester/SKILL.md` | The game tester skill `init` installs into `.claude/skills/game-tester/` (`{{GAME}}`, `{{VERSION}}`; refreshed by `--update`). |
+| `templates/tester/LESSONS.md`, `STATE.md`, `RUNLOG.md`, `CASES.md` | The tester's memory, written once into `.claude/game-tester/` and never overwritten (the project's own). |
+| `templates/agent/game-tester-checker.md` | The read-only checker subagent `init` installs. |
+| `templates/docs/LESSONS-FOR-OTHER-APPS.md` | **The canonical shared lessons file** (patterns + per-app logs). New patterns from any app are added here. |
+| `templates/docs/game-app-testing-guide.md`, `play-together-prompt.md` | The 84-check testing guide and the coached-game prompt (v3); copied into `docs/` if missing. |
 | `templates/agent/comprehension-beginner.md`, `comprehension-marker.md` | The AI beginner (reads screens or plays) and the marker; installed by `init`. |
 | `test/understand.js` | The understanding checks' self-test, called from `run.js`. |
 | `lib/trends.js` | `play-bots trends` (1.7.0) + `record()` / `worse()` used by run, explore, rules, ui, ux, health: a line of numbers per run in `bots/history/<part>.json`, what got worse. |
@@ -235,6 +258,8 @@ were first built), then when the bots were lifted into this repo.
   bots/reports/latest/          report (gitignored)
   bots/.drive/                  driver state (gitignored)
   .claude/agents/solo-rpg-playtester.md, .claude/skills/play-bots/SKILL.md   (from init)
+  .claude/skills/game-tester/SKILL.md, .claude/agents/game-tester-checker.md, .claude/game-tester/*   (from init, 1.9.0)
+  docs/LESSONS-FOR-OTHER-APPS.md, docs/game-app-testing-guide.md, docs/play-together-prompt.md   (from init if missing)
 ```
 Paths an adapter gives (`appRoot`, `network(mode).rulesFile`) are **relative to `<root>`**.
 Several adapters in one project → `--game <name>` (or `BOTS_GAME` for drive).
@@ -680,6 +705,10 @@ missing**. Your adapter is never overwritten.
 **`.claude/agents/solo-rpg-playtester.md`, `.claude/agents/ux-stranger.md` and `.claude/skills/play-bots/SKILL.md`:** written if
 missing, or always with `--update`. If git ignores them, init says so (use `git add -f`).
 
+**The game tester (1.9.0):** `.claude/skills/game-tester/SKILL.md` and `.claude/agents/game-tester-checker.md`
+written if missing or with `--update`; `.claude/game-tester/{LESSONS,STATE,RUNLOG,CASES}.md` and the three
+`docs/` files written **only if missing** (never with `--update` — they hold the project's own lessons and logs).
+
 **Install:** runs `npm install` unless `--no-install`.
 
 `npx github:arti47/play-bots` runs **`main`**. So `main` must always be releasable, and
@@ -733,7 +762,7 @@ code (step 2 below). Work in progress goes on a branch, not `main`.
 
 ## 11. Self-test (`npm test` → `test/run.js`)
 
-`npm install` first; it needs a Chromium (§4 `env.js`). There are 146 checks:
+`npm install` first; it needs a Chromium (§4 `env.js`). There are 148 checks:
 - **Data model:** empty objects dropped, arrays, sparse keys, SDK validation throws, null prunes.
 - **Rules:** own entry yes, others' no, GM-only node, no auth means no read.
 - **Write order:** an early write is held, then applied in order; a held write's promise waits; a read waits for earlier writes.
@@ -775,8 +804,8 @@ code (step 2 below). Work in progress goes on a branch, not `main`.
 - **Understanding (`test/understand.js`):** a confusing app (bare buttons, rulebook talk, a blank box, “they”, a range as a headline, a tab
   that isn't there) is caught and the same app made clear passes `--strict`; `--was` finds it in git history; a pack gives nothing
   away; marks; the list; the phone (no tap before the answers, false proof, `nextday`); a game with no `understand` block.
-- **init:** the pin, the scripts (incl. `bots:ux`), the starter adapter, both agents, the skill and `.gitignore`;
-  `--update` leaves the adapter alone; the starter adapter plays an app straight away.
+- **init:** the pin, the scripts (incl. `bots:ux`), the starter adapter, both agents, the skill and `.gitignore`; the game tester
+  (skill, checker, memory, shared docs); `--update` leaves the adapter, the tester's memory and the project's lessons file alone; the starter adapter plays an app straight away.
 - **Driver:** `new`, `do` plus an adapter verb, state carried between calls.
 
 A new behaviour gets a check here. A contract change also gets a check in coin-quest.
